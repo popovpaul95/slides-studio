@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src about: 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src about: 'self'; connect-src https://slides-studio-mcp.popovpaul95.chatgpt.site/api/bridge; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slides Studio 3.5</title>
 <style id="font"></style>
@@ -1399,6 +1399,43 @@ body.studio3[data-tool=publish]{--header:55px}
  .studio3 #filesDialog #liveMcp .liveAction{display:inline}
  .studio3:has(#liveMcp[aria-pressed=true]) #filesMenu::before{content:'';width:8px;height:8px;border-radius:50%;background:#fdc967}
  .studio3:has(#liveMcp[data-state=connected]) #filesMenu::before{background:#74dfa5}
+}
+</style><style>#cloudMcp{width:min(590px,94vw);padding:24px 26px;overscroll-behavior:contain}
+#cloudMcp h1{font-size:24px;line-height:1.16}
+#cloudMcp .cm-step{margin-top:17px}
+#cloudMcp .cm-step+.cm-step{border-top:1px solid var(--hair);padding-top:17px}
+#cloudMcp h2{line-height:1.3}
+#cloudMcp p{margin:6px 0 0;font-size:15px;line-height:1.4}
+#cloudMcp b{font-weight:550;color:var(--ink)}
+#cloudMcp code{font:500 14px/1.45 var(--mono);color:var(--ink)}
+#cloudMcp .cm-value{display:flex;align-items:center;margin-top:12px;background:var(--light);border-radius:10px;padding:6px 6px 6px 13px;gap:6px}
+#cloudMcp .cm-value code{overflow-wrap:anywhere;user-select:all;flex:1;min-width:0}
+#cloudMcp .cm-value button{font-size:14px;min-height:36px}
+#cloudMcp #cloudFeedback.cm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+#cloudMcp #cloudReveal{background:transparent;border-color:transparent;padding-inline:5px}
+#cloudMcp #cloudReveal:hover{color:var(--red-hover)}
+#cloudMcp #cloudLimit{font-size:14px}
+#cloudMcp #cloudUntil{color:#17643e;font-size:14px;font-weight:550;margin-top:8px}
+#cloudMcp #cloudUntil[data-waiting=true]{color:#894407}
+#cloudMcp #cloudManual{margin-top:10px;min-height:96px;font-size:16px}
+#cloudMcp #cloudFeedback:not(:empty),#cloudMcp #cloudError:not(:empty){font-size:14px;font-weight:500;line-height:1.4;margin-top:12px;color:#17643e;overflow-wrap:anywhere}
+#cloudMcp #cloudError:not(:empty){color:var(--red-hover)}
+#cloudMcp .cm-actions{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:20px}
+#cloudMcp .cm-actions button{padding:10px 15px;min-height:42px}
+#cloudMcp #cloudStop{color:var(--red-hover);margin-right:auto}
+@media(max-width:520px){
+ #cloudMcp{padding:17px 16px}
+ #cloudMcp h1{font-size:20px}
+ #cloudMcp h2{font-size:16px}
+ #cloudMcp p{font-size:14px;line-height:1.35}
+ #cloudMcp .cm-step,#cloudMcp .cm-actions{margin-top:12px}
+ #cloudMcp .cm-step+.cm-step{margin-top:12px;padding-top:12px}
+ #cloudMcp .cm-value{flex-wrap:wrap;padding:7px;margin-top:8px}
+ #cloudMcp .cm-value code{flex-basis:100%}
+ #cloudMcp .cm-value button{flex:1;min-height:41px}
+ #cloudMcp #cloudReveal{flex:0 0 auto}
+ #cloudMcp .cm-actions{flex-direction:column-reverse}
+ #cloudMcp .cm-actions button{width:100%;min-height:44px}
 }
 </style></head>
 <body>
@@ -15982,6 +16019,507 @@ function install(tools){shortcuts();help(tools)}
 G.PTGuide={matches,install,clearIssue,issue,openProblem}
 })(window);
 
+/* Облачный MCP. Операции выполняются только над документом подключённой вкладки. */
+(function(G){
+'use strict';
+const conflict='Презентация изменилась. Получите актуальную версию через slides_get_project и сопоставьте изменения.';
+const check=(condition,text)=>{if(!condition)throw Error(text)};
+const record=o=>o&&typeof o==='object'&&!Array.isArray(o);
+const own=(o,k)=>Object.hasOwn(o,k);
+const pick=(o,keys)=>Object.fromEntries(keys.split(' ').filter(k=>own(o,k)).map(k=>[k,o[k]]));
+const pointers=new Set(),pendingFiles=new Set();
+let dragging=false,composing=false;
+document.addEventListener('compositionstart',()=>{composing=true},true);
+document.addEventListener('compositionend',()=>{composing=false},true);
+document.addEventListener('dragstart',e=>{if(e.target.closest?.('.slidePick'))dragging=true},true);
+for(const name of ['drop','dragend'])document.addEventListener(name,()=>{dragging=false},true);
+document.addEventListener('pointerdown',e=>pointers.add(e.pointerId),true);
+for(const name of ['pointerup','pointercancel'])document.addEventListener(name,e=>pointers.delete(e.pointerId),true);
+G.addEventListener('blur',()=>pointers.clear());
+function busy(){
+ return !!(composing||dragging||pointers.size||pendingFiles.size||document.querySelector('dialog[open]:not(#cloudMcp)')||
+  PTStudio.pending()||PTStudio.working()||PTRecovery.unfinished()||(PTStudio.active&&PTStudio.active!=='canvas'))
+}
+function free(){
+ check(!busy(),'Завершите ввод, перетаскивание или загрузку файла, примените черновик и закройте открытый инструмент.')
+}
+function info(revision){
+ return {title:doc.title,slide_count:doc.slides.length,slide_id:current().id,slide_number:idx+1,revision,busy:busy(),live:true}
+}
+function page(items,{offset=0,limit=20}){
+ check(Number.isInteger(offset)&&offset>=0&&offset<=100000&&Number.isInteger(limit)&&limit>0&&limit<=100,'Проверьте offset и limit (от 1 до 100).');
+ const end=offset+limit;
+ return {items:items.slice(offset,end),total_count:items.length,has_more:end<items.length,next_offset:end<items.length?end:null}
+}
+function search(args){
+ const {kind='all',query=''}=args;
+ check(['all','graphic','scene'].includes(kind)&&typeof query==='string'&&query.length<=500,'Проверьте вид и строку поиска.');
+ const scenes=PTCompositions.items,graphics=PTGraphics.items;
+ const results=PTGallery.search(query,kind==='scene'?scenes:kind==='graphic'?graphics:[...graphics,...scenes]);
+ return page(results.map(r=>({id:r.id,title:r.label,kind:r.collection?'scene':'graphic',
+  group:r.group||PTCompositions.series.get(r.collection)?.label,...(r.collection?{collection:r.collection}:{family:r.kind})})),args)
+}
+function atSlide(project,id){
+ const i=project.slides.findIndex(s=>s.id===id&&!s.hidden);
+ check(i>=0,'Слайд не найден. Проверьте slide_id через slides_get_project.');
+ return i
+}
+const baseKeys='title layout accent lead dark section transition source eyebrow art center left right unit alt side';
+const objectKeys='id type x y w h rotation scale opacity groupId text fontSize fontWeight align mono fill stroke strokeWidth radius symbol alt tone ink accent weight plate fit motion motionMs cycles flip loop palette series';
+// Выдаём только поля показа. Оригиналы изображений, хэши ресурсов, скрытые
+// группы, заметки и история версий никогда не попадают в ответ инструмента.
+function publicSlide(s){
+ const out=pick(s,'id '+baseKeys);
+ if(s.items)out.items=s.items.map(r=>pick(r,'label text detail value left right x y target'));
+ if(s.layout==='canvas'){
+  const visible=PTPublish.visibleObjects(s);
+  out.objects=visible.map(o=>{
+   const result=pick(o,objectKeys);
+   if(o.type==='text'&&o.plotId){
+    const chart=visible.find(v=>v.id===o.plotId);
+    result.text=chart?PTGraphics.metric(o,chart):''
+   }
+   if(o.type==='graphic')PTParts.project(o,result);
+   return result
+  })
+ }else if(s.layout==='data')out.data=PTData.publicData(s);
+ else if(s.layout==='diagram')Object.assign(out,PTDiagram.publicData(s));
+ else if(s.layout==='media')out.views=s.views.map(v=>({caption:v.caption}));
+ else if(s.layout==='tour'){
+  const tour=PTTour.publicData(s);
+  out.path=tour.path;out.screens=tour.screens.map(v=>pick(v,'id title alt zones'))
+ }
+ return out
+}
+function only(data,fields){
+ const allowed=fields.split(' ');
+ check(record(data)&&Object.keys(data).length&&Object.keys(data).every(k=>allowed.includes(k)),'Проверьте поля операции. Допустимы '+fields+'.')
+}
+function safeFields(value){
+ if(!value||typeof value!=='object')return;
+ for(const [key,item] of Object.entries(value)){
+  check(!['__proto__','prototype','constructor','authoring','assets','notes','stepNotes','hidden','assetId','src','after','posterId','audio','params'].includes(key),'Нельзя изменять закрытые данные и вложения.');
+  safeFields(item)
+ }
+}
+function patch(slide,changes,library=false){
+ if(own(changes,'title')&&slide.layout==='canvas'){
+  const words=t=>String(t).trim().replace(/\s+/g,' ');
+  const texts=PTPublish.visibleObjects(slide).filter(o=>o.type==='text'&&!o.locked&&!o.plotId);
+  const target=texts.find(o=>words(o.text)===words(slide.title))||
+   (library&&texts.find(o=>o.fontSize>=54&&!o.text.includes('{{')&&/\p{L}/u.test(o.text)));
+  if(target)target.text=changes.title
+ }
+ Object.assign(slide,changes)
+}
+function graphic(id){
+ const r=PTGraphics.find(id);
+ check(r,'Графика не найдена. Уточните id через slides_search_library.');
+ const k=Math.min((r.kind==='icons'?440:1520)/r.w,690/r.h),w=Math.round(r.w*k),h=Math.round(r.h*k);
+ const art=PTGraphics.symbol(id,{id:id+'-art',w,h,x:Math.round((1920-w)/2),y:Math.round(595-h/2)});
+ if(r.series)art.series=structuredClone(r.series);
+ else if(r.fields)art.captions=PTGraphics.captions(r);
+ else{
+  const labels=PTGraphics.labelMap(id);
+  if(Object.keys(labels).length)art.labels=labels
+ }
+ const heading={type:'text',id:id+'-title',x:110,y:120,w:1700,h:95,text:r.label,fontSize:64,fontWeight:600,fill:'#212121'};
+ return {title:r.label,layout:'canvas',dark:false,objects:[heading,art],timeline:[]}
+}
+function makeSlide(data,id){
+ const {scene,graphic:symbol,layout,id:custom,...changes}=data;
+ check([scene,symbol,layout].filter(x=>x!==undefined).length===1,'Передайте ровно одно поле из layout, scene и graphic.');
+ check(id===undefined||custom===undefined||custom===id,'При замене сохраните исходный id.');
+ let s;
+ if(scene!==undefined){
+  check(PTCompositions.find(scene),'Сцена не найдена. Уточните id через slides_search_library.');
+  s=PTCompositions.make(scene)
+ }else if(symbol!==undefined){
+  s=graphic(symbol);
+  const art=s.objects[1];
+  for(const key of ['labels','palette','series','captions','motion','tone'])if(own(changes,key)){
+   art[key]=key==='labels'?{...art.labels,...changes[key]}:changes[key];delete changes[key]
+  }
+ }else{
+  check(typeof layout==='string'&&(own(examples,layout)&&!media.includes(layout)||['data','diagram','canvas'].includes(layout)),
+   'Нужен встроенный макет без загрузки файлов. Можно использовать cover, statement, cards, chart, flow, end или сцену.');
+  s={layout,dark:darkDefault(layout)};
+  if(layout==='canvas')Object.assign(s,PTCanvas.example());
+  if(layout==='diagram')Object.assign(s,PTDiagram.example());
+  if(layout==='data')Object.assign(s,PTData.example())
+ }
+ s.id=id??custom??PT3.id();
+ patch(s,changes,scene!==undefined||symbol!==undefined);
+ return s
+}
+function removeSlide(d,i){
+ check(d.slides.length>1,'Нельзя удалить последний слайд.');
+ const [removed]=d.slides.splice(i,1);
+ const neighbor=d.slides[Math.min(i,d.slides.length-1)];
+ for(const s of d.slides)if(s.layout==='toc')for(const row of s.items)if(row.target===removed.id)row.target=neighbor.id;
+ if(d.routes){
+  for(const r of d.routes)r.stops=r.stops.filter(t=>t.slideId!==removed.id);
+  d.routes=d.routes.filter(r=>r.stops.length);
+  if(d.program&&!d.routes.some(r=>r.id===d.program))delete d.program
+ }
+}
+function change(d,action){
+ only(action,'op slide_id object_id position data');
+ const {op,slide_id,object_id,position,data}=action;
+ if(op==='project'){
+  only(data,'title theme lang product transition');
+  Object.assign(d,data);return
+ }
+ const i=op==='insert'?-1:atSlide(d,slide_id),s=d.slides[i];
+ if(['insert','replace','object','update'].includes(op))check(record(data),'Укажите объект data.');
+ if(['insert','move','duplicate'].includes(op)){
+  const item=op==='insert'?makeSlide(data):op==='move'?d.slides.splice(i,1)[0]:structuredClone(s);
+  if(op==='duplicate'){
+   item.id=PT3.id();
+   if(item.layout==='toc')for(const row of item.items)if(row.target===s.id)row.target=item.id
+  }
+  const pos=position??(op==='duplicate'?i+2:op==='insert'?d.slides.length+1:null);
+  check(Number.isInteger(pos)&&pos>=1&&pos<=d.slides.length+1,'Укажите номер позиции, начиная с 1.');
+  d.slides.splice(pos-1,0,item);return item.id
+ }
+ if(op==='delete')removeSlide(d,i);
+ else if(op==='update'){
+  only(data,baseKeys.replace(' layout','')+' items data');
+  patch(s,data)
+ }else if(op==='replace'){
+  const replacement=makeSlide(data,s.id);
+  if(own(s,'notes'))replacement.notes=s.notes;
+  d.slides[i]=replacement
+ }else if(op==='object'){
+  only(data,objectKeys.replace('id type ','').replace('groupId ','')+' labels captions');
+  const obj=s.layout==='canvas'&&PTPublish.visibleObjects(s).find(o=>o.id===object_id);
+  check(obj&&!obj.locked,'Не найден доступный объект. Проверьте object_id через slides_get_slide.');
+  for(const k of ['palette','labels'])if(record(data[k]))data[k]={...obj[k],...data[k]};
+  Object.assign(obj,data)
+ }else throw Error('Неизвестная операция.');
+ return s.id
+}
+function digest(raw){
+ const bytes=new TextEncoder().encode(raw);
+ check(bytes.length<=64*1024*1024,'Размер презентации с вложениями должен быть до 64 МиБ.');
+ return PT3.hash(bytes)
+}
+async function run(name,args,stillConnected){
+ check(stillConnected()&&document.documentElement.dataset.recoveryReady==='true','Подключите текущую вкладку.');
+ if(name==='slides_search_library')return search(args);
+ const raw=JSON.stringify(doc),revision=await digest(raw);
+ const fresh=()=>check(stillConnected()&&raw===JSON.stringify(doc),conflict);
+ fresh();
+ if(name==='slides_live_list')return page([info(revision)],{});
+ if(name==='slides_get_project'){
+  const entries=doc.slides.filter(s=>!s.hidden).map((s,i)=>({number:i+1,id:s.id,title:s.title,layout:s.layout,
+   object_count:s.layout==='canvas'?PTPublish.visibleObjects(s).length:0}));
+  return {...info(revision),...pick(doc,'theme lang product'),...page(entries,{limit:30,...args})}
+ }
+ if(name==='slides_get_slide'){
+  const i=atSlide(doc,args.slide_id);
+  try{return {revision,number:i+1,slide:publicSlide(doc.slides[i])}}
+  catch{throw Error('Проверьте содержимое слайда в редакторе и повторите запрос.')}
+ }
+ free();
+ if(name==='slides_live_select'){
+  const i=atSlide(doc,args.slide_id);
+  check(stillConnected(),conflict);
+  PTStudio.end();select(i);PTWorkspace.panel('view');
+  return info(revision)
+ }
+ check(name==='slides_edit_project','Неизвестный инструмент.');
+ check(revision===args.expected_revision,conflict);
+ check(Array.isArray(args.operations)&&args.operations.length>0&&args.operations.length<=100,'Передайте от 1 до 100 операций.');
+ const draft=JSON.parse(raw),ids=new Set();
+ for(const op of structuredClone(args.operations)){
+  safeFields(op);
+  const id=change(draft,op);
+  if(id)ids.add(id)
+ }
+ check(!draft.slides.some(s=>s.layout==='custom'),'Разрешены только встроенные макеты.');
+ try{validate(draft);await PT3.verify(draft)}
+ catch(e){
+  const field=e.message.match(/^(?:FIELD|INVALID|REF|DUPLICATE) · (slides\[\d+\](?:\.[\w.\[\]]+)*)/);
+  throw Error('Проверьте поля макета'+(field?' ('+field[1]+')':'')+'. Изменения не применены.')
+ }
+ const next=await digest(JSON.stringify(draft));
+ // Не отдаём управление между последней проверкой и фиксацией пакета.
+ free();fresh();
+ if(next!==revision){
+  const at=draft.slides.findIndex(s=>s.id===current().id);
+  PTStudio.api().replace(draft,at<0?idx:at);
+  message('Изменения через MCP применены. Весь пакет можно отменить одной командой.')
+ }
+ return {...info(next),changed_slide_ids:[...ids]}
+}
+run.fileChange=()=>{
+ const id={};pendingFiles.add(id);
+ return ()=>pendingFiles.delete(id)
+};
+G.PTOnlineOps=run;
+})(window);
+
+/* Временный доступ к одному проекту. Код остаётся в памяти открытой страницы.
+   В сеть уходит адрес очереди и зашифрованные ответы, без авторского файла. */
+(function(G){
+'use strict';
+const base='https://slides-studio-mcp.popovpaul95.chatgpt.site';
+const url=base+'/api/mcp',bridge=base+'/api/bridge';
+const text=new TextEncoder(),hex=buf=>[...new Uint8Array(buf)].map(n=>n.toString(16).padStart(2,'0')).join('');
+const random=()=>hex(crypto.getRandomValues(new Uint8Array(24)));
+const digest=x=>crypto.subtle.digest('SHA-256',text.encode(x));
+function encode(bytes){
+ let raw='';
+ for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ return btoa(raw)
+}
+async function seal(s,id,data){
+ let bytes=text.encode(JSON.stringify(data));
+ if(bytes.length>250000)bytes=text.encode(JSON.stringify({error:'Ответ слишком большой. Запросите один слайд или сократите limit.'}));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const body=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:text.encode('reply:'+id)},s.key,bytes);
+ return encode(iv)+encode(new Uint8Array(body))
+}
+async function open(s,id,data){
+ const b=Uint8Array.from(atob(data),x=>x.charCodeAt(0));
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:text.encode('call:'+id)},s.key,b.slice(12));
+ return JSON.parse(new TextDecoder().decode(bytes))
+}
+let session=null,error='';
+const emit=()=>G.dispatchEvent(new Event('slides-cloud-state'));
+function state(){
+ return {status:session?.status||'off',code:session?.code||'',expires:session?.expires||0,error}
+}
+async function send(s,op,extra={}){
+ const closing=op==='close',ctl=new AbortController();
+ const timeout=setTimeout(()=>ctl.abort(),8000);
+ const cancel=()=>ctl.abort();
+ if(!closing)s.controller.signal.addEventListener('abort',cancel,{once:true});
+ try{
+  const res=await fetch(bridge,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+   headers:{'Content-Type':'application/json'},referrerPolicy:'no-referrer',signal:ctl.signal,keepalive:closing,
+   body:JSON.stringify({op,room:s.room,secret:s.secret,...extra})});
+  if(!res.ok)throw Error('Network');
+  return await res.json()
+ }finally{clearTimeout(timeout);s.controller.signal.removeEventListener('abort',cancel)}
+}
+function disconnect(reason='',notify=true){
+ const s=session;
+ session=null;error=reason;
+ if(s){
+  clearTimeout(s.timer);clearTimeout(s.timeout);s.controller.abort();
+  if(notify&&s.room)send(s,'close').catch(()=>{})
+ }
+ emit()
+}
+const active=s=>session===s&&Date.now()<s.expires;
+function status(s,value){
+ if(session===s&&s.status!==value){s.status=value;emit()}
+}
+async function handle(s,job,started){
+ const id=job.task;
+ if(!id||!job.request)return;
+ if(s.last!==id){
+  const {name,args}=await open(s,id,job.request);
+  const valid=()=>active(s)&&performance.now()-started<job.remaining-200;
+  if(!valid())return;
+  let data;
+  s.leaving=name==='slides_live_disconnect';
+  try{
+   data={result:s.leaving?{disconnected:true}:await G.PTOnlineOps(name,args,valid)}
+  }catch(e){data={error:String(e.message||'Редактор отклонил команду.').slice(0,400)}}
+  // При повторной доставке после обрыва связи отправляем тот же ответ.
+  s.response=await seal(s,id,data);s.last=id
+ }
+ if(!active(s))return;
+ await send(s,'reply',{task:id,reply:s.response});
+ if(s.leaving&&session===s)disconnect('',false)
+}
+async function poll(s){
+ if(!active(s))return;
+ let wait=1250;
+ try{
+  const started=performance.now(),job=await send(s,'poll');
+  if(!active(s))return;
+  if(job.error==='closed')return disconnect('Доступ завершён. Создайте новый код.',false);
+  if(!job.ok)throw Error('Unavailable');
+  status(s,'active');
+  if(job.task){await handle(s,job,started);wait=250}
+  s.failures=0
+ }catch{
+  if(!active(s))return;
+  if(++s.failures>=6)return disconnect('Нет связи с сервером MCP. Проверьте интернет и создайте новый код.');
+  status(s,'reconnecting');wait=Math.min(1000*s.failures,5000)
+ }
+ if(active(s))s.timer=setTimeout(()=>poll(s),wait)
+}
+async function start(){
+ if(session)return;
+ error='';
+ if(document.documentElement.dataset.recoveryReady!=='true'||G!==G.top||doc.slides.some(s=>s.layout==='custom')){
+  error='Откройте редактор в отдельной вкладке и выберите проект со встроенными макетами.';emit();return
+ }
+ const s={status:'starting',controller:new AbortController(),failures:0,expires:Date.now()+1800000};
+ session=s;emit();
+ try{
+  const code='ss_'+random();s.secret=random();
+  s.room=hex(await digest('room:'+code));
+  s.key=await crypto.subtle.importKey('raw',await digest('wire:'+code),'AES-GCM',false,['encrypt','decrypt']);
+  if(!active(s))return;
+  const job=await send(s,'start');
+  if(!active(s))return;
+  if(!job.ok)throw Error('Unavailable');
+  s.code=code;
+  s.timeout=setTimeout(()=>{if(session===s)disconnect('Срок действия кода истёк. Создайте новый код.')},Math.max(0,s.expires-Date.now()));
+  status(s,'active');poll(s)
+ }catch{
+  if(session===s)disconnect('Сервер MCP недоступен. Проверьте соединение и повторите попытку.')
+ }
+}
+G.addEventListener('pagehide',()=>disconnect());
+G.PTCloud={url,start,disconnect:()=>disconnect(),state,fileChange:()=>G.PTOnlineOps.fileChange()};
+})(window);
+
+/* Управление доступом к открытой вкладке в публичном редакторе. */
+(function(G){
+'use strict';
+function install(){
+ const cloud=G.PTCloud;
+ const dialog=make('dialog');dialog.id='cloudMcp';
+ dialog.setAttribute('aria-labelledby','cloudTitle');
+ dialog.innerHTML=`
+  <div class="row between">
+   <h1 id="cloudTitle">Подключение ИИ через MCP</h1>
+   <button id="cloudDone" class="icon" title="Закрыть" aria-label="Закрыть"></button>
+  </div>
+  <div class="cm-step">
+   <h2>1. Добавьте сервер в приложение с ИИ</h2>
+   <p>В настройках MCP вставьте адрес и выберите <b>Streamable HTTP</b> без авторизации. Установка не нужна.</p>
+   <div class="cm-value">
+    <code id="cloudUrl" tabindex="0" aria-label="Адрес сервера MCP"></code>
+    <button id="cloudCopyUrl" aria-label="Скопировать адрес" title="Скопировать адрес">Копировать</button>
+   </div>
+  </div>
+  <div class="cm-step">
+   <h2>2. Разрешите доступ к вкладке</h2>
+   <p>Код позволит читать и менять видимые слайды этого проекта. Передавайте его только доверенному помощнику.</p>
+   <p id="cloudLimit">Код действует 30 минут, до смены проекта, обновления или закрытия вкладки.</p>
+   <div id="cloudSession" hidden>
+    <div class="cm-value">
+     <code id="cloudCode" tabindex="0" aria-label="Временный код"></code>
+     <button id="cloudReveal" aria-pressed="false">Показать</button>
+     <button id="cloudCopyCode" aria-label="Скопировать код" title="Скопировать код">Копировать</button>
+    </div>
+    <div class="cm-state" id="cloudUntil" role="status"></div>
+   </div>
+  </div>
+  <div class="cm-step">
+   <h2>3. Вставьте запрос в чат</h2>
+   <p>Запрос передаст код в параметре <code>connection</code> и попросит ИИ перечислить слайды. Затем можно просить о правках.</p>
+   <textarea id="cloudManual" aria-label="Запрос для копирования вручную" readonly hidden></textarea>
+  </div>
+  <div id="cloudFeedback" role="status"></div>
+  <div id="cloudError" role="alert"></div>
+  <div class="cm-actions">
+   <button id="cloudStop" hidden>Отключить доступ</button>
+   <button id="cloudStart" class="primary">Создать код доступа</button>
+   <button id="cloudCopyPrompt" class="primary" aria-label="Скопировать запрос" hidden>Скопировать запрос</button>
+  </div>`;
+ document.body.append(dialog);
+ const el=id=>dialog.querySelector('#cloud'+id);
+ el('Url').textContent=cloud.url;
+ el('Done').append(PTWorkspace.icon('close'));
+ const control=button('MCP',()=>{
+  refresh();dialog.showModal();dialog.scrollTop=0
+ });
+ control.id='liveMcp';
+ control.setAttribute('aria-haspopup','dialog');
+ control.setAttribute('aria-controls',dialog.id);
+ document.querySelector('.projectIdentity').after(control);
+ guardPreviewDialog(dialog);
+ let reveal=false,timer,previousCode='';
+ const labels={Url:'Копировать',Code:'Копировать',Prompt:'Скопировать запрос'};
+ function feedback(text){
+  clearTimeout(timer);
+  for(const [key,label] of Object.entries(labels))el('Copy'+key).replaceChildren(PTWorkspace.icon('copy'),label);
+  const copied=Object.hasOwn(labels,text);
+  if(copied)el('Copy'+text).replaceChildren(PTWorkspace.icon('check'),text==='Prompt'?'Запрос скопирован':'Скопировано');
+  el('Feedback').textContent=copied?'Скопировано':text;
+  el('Feedback').classList.toggle('cm-sr',copied);
+  if(text)timer=setTimeout(()=>feedback(''),2800)
+ }
+ function hideManual(){
+  el('Manual').value='';el('Manual').hidden=true
+ }
+ function refresh(){
+  const {status,code,expires,error}=cloud.state();
+  const linked=status==='active'||status==='reconnecting',ready=linked&&!!code;
+  const starting=status==='starting';
+  const display={off:'Подключить',starting:'Подключение',active:'Доступ открыт',reconnecting:'Нет связи'}[status];
+  control.replaceChildren('MCP',make('span','· '+display,'liveCaption'),make('span','· '+display,'liveAction'));
+  control.dataset.state=status==='active'?'connected':status==='off'?'off':'waiting';
+  control.setAttribute('aria-pressed',String(status!=='off'));
+  control.title=status==='off'?'Подключить ИИ через MCP':'MCP · '+display+'. Управление доступом';
+  control.setAttribute('aria-label',control.title);
+  if(code!==previousCode){
+   reveal=false;feedback('');hideManual();previousCode=code
+  }
+  el('Session').hidden=!ready;
+  el('Start').hidden=linked;
+  el('Start').disabled=starting;
+  el('Start').textContent=starting?'Подключаем…':'Создать код доступа';
+  el('Stop').hidden=status==='off';
+  el('Stop').textContent=starting?'Отменить':'Отключить доступ';
+  el('CopyPrompt').hidden=!ready;
+  el('Code').textContent=ready?(reveal?code:'•••• •••• ••••'):'';
+  el('Reveal').textContent=reveal?'Скрыть':'Показать';
+  el('Reveal').setAttribute('aria-pressed',String(reveal));
+  el('Until').textContent=ready?(status==='active'?'Доступ открыт до ':'Восстанавливаем связь. Доступ до ')+
+   new Date(expires).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
+  el('Until').dataset.waiting=String(status==='reconnecting');
+  el('Error').textContent=error||'';
+ }
+ async function copy(what){
+  const {code}=cloud.state();
+  if(what!=='Url'&&!code)return;
+  const value=what==='Url'?cloud.url:what==='Code'?code:
+   'Через MCP Slides Studio вызови slides_get_project с параметром connection = "'+code+'". Перечисли слайды открытой презентации без изменений. Для дальнейших вызовов используй этот же connection и не повторяй код в ответах.';
+  hideManual();
+  try{
+   await navigator.clipboard.writeText(value);
+   if(dialog.open&&code===cloud.state().code)feedback(what)
+  }catch{
+   if(!dialog.open||code!==cloud.state().code)return;
+   const field=el('Manual');
+   field.value=value;field.hidden=false;field.focus();field.select();
+   feedback('Браузер запретил копирование. Скопируйте выделенный текст вручную.')
+  }
+ }
+ for(const what of ['Url','Code','Prompt'])el('Copy'+what).onclick=()=>copy(what);
+ el('Done').onclick=()=>dialog.close();
+ el('Reveal').onclick=()=>{reveal=!reveal;refresh()};
+ el('Start').onclick=async()=>{
+  feedback('');hideManual();
+  try{
+   await cloud.start();
+   refresh();
+   if(dialog.open&&!el('CopyPrompt').hidden)el('CopyPrompt').focus()
+  }catch{
+   refresh();
+   if(!el('Error').textContent)el('Error').textContent='Не удалось создать код. Проверьте соединение и повторите попытку.'
+  }
+ };
+ el('Stop').onclick=()=>{cloud.disconnect();refresh();el('Start').focus()};
+ dialog.addEventListener('close',()=>{
+  reveal=false;feedback('');hideManual();refresh();
+  if(!control.getClientRects().length)document.getElementById('filesMenu')?.focus()
+ });
+ G.addEventListener('slides-cloud-state',refresh);
+ feedback('');refresh()
+}
+G.PTLive={install,disconnect:()=>G.PTCloud.disconnect(),fileChange:()=>G.PTCloud.fileChange()};
+})(window);
 
 /* Навигация редактора. В самостоятельную презентацию этот модуль не входит. */
 (function(G){
