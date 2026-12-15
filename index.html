@@ -1038,6 +1038,10 @@ dialog.pg-preview{width:min(1360px,94vw,calc((94dvh - 155px) * 16 / 9))}
  #ptGallery[data-view=detail] .pg-detail .pg-actions{position:static}
 }
 
+#ptGallery .pg-topic{margin-left:auto;max-width:100%;padding:7px 10px;background:white;color:#212121;border:1px solid var(--hair);border-radius:8px;font:500 14px/1.35 Onest,Arial,sans-serif}
+#ptGallery .pg-topic:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+@media(max-width:1020px){#ptGallery .pg-topic{width:100%;min-height:38px}}
+
 /* Оболочка редактора. Встроенный показ и автономные презентации имеют собственные стили. */
 body.studio3{min-width:0;--header:106px;--paper:#f0f2f5;--focus:#aa151b}
 .studio3 ::selection{background:#ffdbdb;color:#212121}
@@ -15671,8 +15675,14 @@ G.PTArchive={ids,sections};
 /* Живые сцены. Все объекты и переходы доступны на обычном холсте. */
 ((G)=>{
 'use strict';
-const add=G.PTCompositions.pack('dynamics','Интерактивные сцены','Сетевые зоны, карточки с подробностями, разбор интерфейса и показатели по шагам. Откройте «Состояния» на холсте, чтобы изменить переходы.');
-function scene(key,title,description,dark,make){
+const C=G.PTCompositions;
+const add=C.pack('dynamics','Интерактивные сцены','Выберите тему и откройте просмотр. Нажимайте на объекты в сцене или переключайте шаги стрелками. На холсте переходы можно изменить в разделе «Состояния».');
+C.topics=new Map([
+ ['intro','Знакомство с сервисом'],['incidents','Разбор инцидентов'],['infra','Инфраструктура'],
+ ['access','Доступ и данные'],['decisions','Принятие решений']
+]);
+G.PTInteractive=topic=>(key,title,description,dark,make)=>{
+ if(!C.topics.has(topic))throw Error('Не найдена тема '+topic);
  add('live-'+key,title,description,dark,ctx=>{
   const {s,t,g,rect,ink,muted,red}=ctx;
   const art=(symbol,x,y,w,options={})=>{
@@ -15689,16 +15699,36 @@ function scene(key,title,description,dark,make){
   };
   const copy=(text,x,y,w=610,size=32,opts={})=>t(text,x,y,w,size,{fill:muted,fontWeight:400,...opts});
   const only=(steps,...layers)=>{for(const layer of layers)layer.showOn=[...steps]};
+  let links=0;
   function link(target,label,x,y,w,h,steps){
    const o=rect(x,y,w,h,'transparent',20);
    // На холсте текст и подложка остаются доступны двойным щелчком.
-   s.objects.pop();s.objects.unshift(o);
+   s.objects.pop();s.objects.splice(links++,0,o);
    Object.assign(o,{name:label,gotoState:target,showOn:[...steps]});
    return o
   }
-  make({...ctx,art,page,head,copy,only,link,ink,muted,red})
- })
-}
+  // Активный пункт остаётся обычной подложкой. У каждого пункта
+  // одна подпись на все шаги и своя область перехода.
+  function tabs(labels,x,y,w,{h=72,size=28,gap=12}={}){
+   if(!s.states||s.states.length!==labels.length)throw Error('Проверьте вкладки '+key);
+   const width=(w-gap*(labels.length-1))/labels.length;
+   labels.forEach((value,i)=>{
+    const left=x+i*(width+gap);
+    rect(left,y,width,h,dark?'#303640':'#eef1f5',14);
+    only([i],rect(left,y,width,h,dark?'#512c32':'#fde8e8',14),rect(left+18,y+h-5,width-36,4,red,2));
+    t(value,left+8,y+Math.round((h-size*1.14)/2),width-16,size,{align:'center',fontWeight:600});
+    link(i,'Открыть · '+value,left,y,width,h,s.states.map((_,j)=>j).filter(j=>i!==j))
+   })
+  }
+  if(topic!=='intro')s.section=C.topics.get(topic);
+  make({...ctx,art,page,head,copy,only,link,tabs,ink,muted,red})
+ });
+ const item=C.find('scene-live-'+key);
+ item.topic=topic;
+ item.description=description;
+ item.tags+=' '+C.topics.get(topic)
+};
+const scene=G.PTInteractive('intro');
 scene('cover','Как команда проверяет новый сервис','Тёмная обложка с мерцающими точками на заднем плане.',true,({t,art,muted})=>{
  art('particle-stars',0,0,1920,{density:3,opacity:.7,name:'Фон'});
  t('Как команда проверяет\nновый сервис',135,366,1650,108,{fontWeight:600,align:'center'});
@@ -15808,6 +15838,716 @@ scene('timer','Когда вернуться к проверке','Обратн�
  });
  art('meter-countdown',950,337,862,{seconds:900})
 });
+})(globalThis);
+
+/* Смена в центре мониторинга. Состояния открываются прямо на схеме. */
+((G)=>{
+'use strict';
+const scene=G.PTInteractive('incidents');
+const other=(s,i)=>s.states.map((_,n)=>n).filter(n=>n!==i);
+const day='#eff3f7',night='#30353c',green='#08745b';
+
+scene('soc-timeline','Почему задержались уведомления?','Хронология инцидента. Выберите время и проследите путь от первого сигнала до восстановления очереди.',true,
+ ({s,head,art,rect,t,copy,only,link,red,ink})=>{
+  const events=[
+   ['09:12','Сигнал','7 мин','Задержка доставки','Уведомления о заказах приходят позже\nобычного. Дежурный проверяет очередь.','ops-radar',548],
+   ['09:15','Проверка','820','Писем в очереди','Приложение создаёт сообщения вовремя.\nЗадержка возникает при отправке.','infra-queue',475],
+   ['09:21','Решение','2 канала','Отправка возобновилась','Команда подключила резервный канал.\nОба канала разбирают очередь.','ops-soar',560],
+   ['09:29','Восстановление','17 мин','От сигнала до восстановления','Все письма доставлены. Покупатели\nснова получают уведомления вовремя.','ops-mailbox',385]
+  ];
+  s.states=events.map(r=>r[1]);
+  head('Почему задержались уведомления?');
+  copy('Выберите отметку времени, чтобы узнать, что увидела дежурная смена.',113,233,1650,32);
+  events.forEach(([time,name,value,title,note,sym,w],i)=>{
+   const x=111+435*i;
+   rect(x,336,390,141,night,21);
+   only([i],rect(x,336,390,141,'#4c3036',21),rect(x+19,365,6,82,red,3));
+   t(time,x+47,354,320,43,{mono:true,fontWeight:600});
+   copy(name,x+48,422,328,28,{fill:ink});
+   link(i,time+' · '+name,x,336,390,141,other(s,i));
+   if(i<3)art('wire-line',x+390,392,45,{h:28});
+   const h=Math.round(G.PTGraphics.find(sym).h*w/G.PTGraphics.find(sym).w);
+   only([i],t(value,111,539,980,116,{fill:red,fontWeight:600}),
+    t(title,114,721,1042,53,{fontWeight:600}),
+    copy(note,115,815,1050,38),art(sym,Math.round(1470-w/2),Math.round(742-h/2),w))
+  })
+ });
+
+scene('soc-queue','Очередь дежурного аналитика','Нажмите на обращение в очереди SOC. Справа откроются подробности, ответственный и срок проверки.',false,
+ ({s,t,head,rect,copy,only,link,art,red,ink})=>{
+  const requests=[
+   ['248','10:24','Нет данных из филиала','Инфраструктура','Мониторинг филиала','Последняя запись пришла в 10:17.\nНужно уточнить состояние канала.','Сетевая группа','10:40','ops-siem'],
+   ['249','10:26','Повторные уведомления','Поддержка','Почтовый сервис','Сотрудник получил четыре копии\nодного и того же уведомления.','Почтовая служба','11:00','ops-mailbox'],
+   ['250','10:31','Изменение прав','Доступ','Личный кабинет','В карточке сотрудника новая роль.\nНужна заявка на изменение прав.','Владелец сервиса','11:15','guard-roles']
+  ];
+  s.states=requests.map(r=>'№ '+r[0]+' · '+r[2]);
+  head('Очередь дежурного аналитика');
+  copy('Выберите обращение',113,264,720,32);
+  rect(860,259,950,681,day,30);
+  requests.forEach(([id,time,title,kind,service,note,owner,deadline,image],i)=>{
+   const y=335+207*i;
+   rect(110,y,707,186,day,21);
+   only([i],rect(110,y,707,186,'#fcecec',21),rect(110,y+16,7,154,red,3));
+   copy('№ '+id,149,y+25,250,27,{mono:true});
+   copy(time,601,y+25,165,27,{align:'right',mono:true});
+   t(title,148,y+69,630,37,{fontWeight:600});
+   copy(kind,149,y+128,580,26);
+   t('↗',729,y+123,54,30,{fill:red});
+   link(i,title,110,y,707,186,other(s,i));
+   only([i],copy('ЗАЯВКА  № '+id,917,313,485,26,{fill:red,mono:true}),
+    t(service,914,382,638,46,{fontWeight:600}),art(image,1577,303,165),
+    copy(note,917,540,838,38,{fill:ink}),rect(917,705,833,2,'#ced8e2'),
+    copy('Ответственный',917,764,435,28),copy('Проверить до',1480,764,270,28),
+    t(owner,917,817,540,37),t(deadline,1480,817,250,37,{mono:true,fontWeight:600}))
+  })
+ });
+
+scene('soc-sources','Три источника одного сигнала','Переключайте источники на схеме и сопоставляйте данные мониторинга, службы поддержки и журнала работ.',true,
+ ({s,t,head,copy,rect,only,link,art,red,ink})=>{
+  const sources=[
+   ['Мониторинг','signal-radar','10:17','Пропали события','Из филиала перестали\nпоступать записи. Остальные\nофисы передают данные.','Есть ли связь с офисом?'],
+   ['Поддержка','field-voip','10:21','Офис на связи','Из филиала подтвердили,\nчто телефоны работают,\nа заявки открываются.','Что изменилось в сети?'],
+   ['Журнал работ','guard-audit','10:27','Идут работы','Инженер подтвердил замену\nсборщика. После работ\nждём первую запись.','Проверим журнал в 10:40.']
+  ];
+  s.states=sources.map(r=>r[0]);
+  head('Три источника одного сигнала');
+  copy('Нажмите на источник слева и сравните наблюдения о работе филиала.',113,231,1680,32);
+  art('wire-join',592,400,210,{h:428,motionMs:2950});
+  art('ops-correlation',798,496,313);
+  copy('Сверка',805,749,300,32,{align:'center',fill:ink});
+  art('wire-line',1108,596,60,{h:33});
+  rect(1166,325,644,588,night,32);
+  sources.forEach(([name,sym,clock,title,note,question],i)=>{
+   const y=324+i*210;
+   rect(110,y,483,168,night,22);
+   only([i],rect(110,y,483,168,'#4c3036',22),rect(110,y+20,7,128,red,3));
+   const w=[113,117,96][i],r=G.PTGraphics.find(sym);
+   art(sym,Math.round(203-w/2),Math.round(y+84-w*r.h/r.w/2),w);
+   t(name,292,y+62,289,32);
+   link(i,name,110,y,483,168,other(s,i));
+   only([i],t(clock,1216,381,532,62,{mono:true,fill:red}),t(title,1214,505,555,44,{fontWeight:600}),
+    copy(note,1215,596,550,33),rect(1215,780,538,2,'#5d6774'),t(question,1215,826,563,32))
+  })
+ });
+
+scene('soc-answer','Как ответить коллеге?','Учебный диалог с сотрудником. Выберите один из трёх ответов, разберите его последствия и попробуйте снова.',false,
+ ({s,t,head,copy,rect,only,link,art,red,ink})=>{
+  const answers=[
+   ['Закрыть заявку сразу','Есть риск пропустить сбой','Один удачный вход ещё не доказывает,\nчто проблема исчезла у всей смены.','ops-risk'],
+   ['Спросить только про браузер','Не хватает контекста','Версия браузера полезна, но сначала\nстоит уточнить время и масштаб сбоя.','ops-case'],
+   ['Уточнить время и число коллег','Теперь можно проверить','Сверьте время с журналом событий.\nСообщите коллеге, когда дадите ответ.','ops-correlation']
+  ];
+  s.states=['Вопрос','Закрытие заявки','Браузер','Уточнение деталей'];
+  head('Как ответить коллеге?');
+  rect(110,281,730,640,'#252b33',32);
+  art('icon-message-circle',167,347,55,{ink:'#ffffff'});
+  t('Чат поддержки',253,351,507,37,{fill:'#ffffff'});
+  rect(169,475,608,241,'#39434f',23);
+  t('«В начале смены мы не могли\nвойти в кабинет. Сейчас у меня\nвсё работает. Вы уже починили?»',203,527,548,34,{fontWeight:400,fill:'#ffffff'});
+  copy('Ирина, отдел продаж',170,799,470,28,{fill:'#d9e2ec'});
+  copy('11:06',632,799,145,28,{fill:'#d9e2ec',mono:true,align:'right'});
+  only([0],t('Выберите ответ',919,320,855,43,{fontWeight:600}));
+  answers.forEach(([label,title,note,sym],i)=>{
+   const y=429+i*155;
+   only([0],rect(920,y,890,130,day,20),t('0'+(i+1),959,y+46,78,32,{mono:true,fill:red}),
+    t(label,1053,y+43,695,35),t('↗',1738,y+42,54,35));
+   link(i+1,label,920,y,890,130,[0]);
+   only([i+1],art(sym,919,283,162),copy('ВЫБРАННЫЙ ОТВЕТ',1132,316,642,23,{mono:true}),
+    t(label,1132,369,678,32),t(title,918,529,892,50,{fontWeight:600,fill:i===2?green:ink}),
+    copy(note,920,644,887,37))
+  });
+  only([1,2,3],rect(920,805,498,97,ink,18),t('←   К вариантам ответа',953,834,444,32,{fill:'#ffffff'}));
+  link(0,'К вариантам ответа',920,805,498,97,[1,2,3])
+ });
+
+scene('soc-priority','Что взять в работу первым?','Интерактивная матрица приоритетов. Выберите сочетание масштаба сбоя и возможности продолжить работу.',false,
+ ({s,head,t,copy,rect,art,only,link,red,ink})=>{
+  const cells=[
+   ['P4','Один человек','Есть обходной путь','Не приходит письмо','Сотрудник может открыть\nотчёт в личном кабинете.','Записать в план работ','icon-mail','#e9eef4'],
+   ['P3','Весь отдел','Есть обходной путь','Нет общей папки','Команда пока получает\nотчёты через кабинет.','Уточнить срок ремонта','icon-users','#d9e9f5'],
+   ['P2','Один человек','Работа остановлена','Не открывается касса','Кассир не может начать\nсмену на своём месте.','Вызвать инженера','icon-user','#fbe5c4'],
+   ['P1','Весь отдел','Работа остановлена','Продажи встали','Кассы всего отдела\nперестали принимать оплату.','Собрать дежурную группу','icon-bell','#f7cece']
+  ];
+  s.states=cells.map(r=>r[0]+' · '+r[3]);
+  head('Что взять в работу первым?');
+  copy('Выберите ячейку. В этом примере приоритет зависит от масштаба и последствий сбоя.',113,232,1680,31);
+  t('Один человек',420,354,307,31,{align:'center'});
+  t('Весь отдел',759,354,307,31,{align:'center'});
+  t('Есть обходной\nпуть',110,479,285,32);
+  t('Работа\nостановлена',110,731,285,32);
+  rect(1147,342,663,583,day,26);
+  cells.forEach(([level,scope,impact,title,note,action,icon,bg],i)=>{
+   const x=411+i%2*341,y=415+Math.floor(i/2)*253;
+   rect(x,y,324,235,bg,20);
+   only([i],Object.assign(rect(x,y,324,235,'transparent',20),{stroke:ink,strokeWidth:6}),
+    art('icon-check',x+246,y+26,49,{ink}));
+   t(level,x+17,y+74,290,75,{fontWeight:600,align:'center'});
+   link(i,level+' · '+scope+' · '+impact,x,y,324,235,other(s,i));
+   only([i],art(icon,1194,395,61,{ink:red}),t(level,1292,400,418,44,{fontWeight:600}),
+    t(title,1191,520,590,44,{fontWeight:600}),copy(note,1193,618,581,34),
+    copy('Решение',1194,788,480,26),t(action,1194,844,584,34))
+  })
+ });
+
+scene('soc-shift','Что передать следующей смене?','Откройте каждую часть сводки дежурного. Вкладки показывают текущие задачи, договорённости и результат передачи смены.',true,
+ ({s,t,head,art,copy,rect,only,tabs,red})=>{
+  const report=[
+   ['Задачи','03','Задачи без ответа','Почта, доступ и отчёты','У каждой задачи есть владелец.\nСрок ближайшей проверки — 20:15.','ops-queue',397],
+   ['Договорённости','20:15','Обновить статус почты','Ответственный — Алексей','Проверить время доставки писем.\nО результате сообщить поддержке.','ops-mailbox',475],
+   ['Приём смены','20:00','Смена принята','Анна передала дела Алексею','Оба дежурных видят три задачи.\nСледующая сверка через 15 минут.','ops-soc',500]
+  ];
+  s.states=report.map(r=>r[0]);
+  head('Что передать следующей смене?');
+  tabs(s.states,110,271,1700);
+  report.forEach(([,value,title,owner,note,sym,w],i)=>{
+   const h=Math.round(w*G.PTGraphics.find(sym).h/G.PTGraphics.find(sym).w);
+   only([i],t(value,111,407,960,126,{fontWeight:600,fill:red}),
+    t(title,111,591,1010,56,{fontWeight:600}),rect(114,691,875,2,'#546171'),
+    t(owner,114,744,980,38),copy(note,115,828,992,34),
+    art(sym,Math.round(1477-w/2),Math.round(662-h/2),w))
+  })
+ });
+})(globalThis);
+
+/* Сервис заказов. Схемы и численные примеры заданы слоями обычного холста. */
+((G)=>{
+'use strict';
+const scene=G.PTInteractive('infra');
+const pale='#f0f3f6',panel='#2c323b',mint='#68e1be',teal='#076c61';
+const bold={fontWeight:600},center={align:'center'},mono={mono:true};
+const palette=id=>({palette:{...G.SlidesStudioPalettes.presets.find(p=>p.id===id).colors}});
+const all=s=>s.states.map((_,i)=>i);
+const others=(s,i)=>all(s).filter(k=>k!==i);
+
+scene('infra-sites','Где работают команды','Выберите одну из трёх площадок и сравните число сотрудников, оборудование и задачи.',false,
+ ({s,head,art,t,rect,only,link,copy,ink,red,g})=>{
+  head('Где работают команды','Нажмите на здание, чтобы узнать,\nкакие сервисы там нужны.');
+  const sites=[
+   ['Офис','iso-office',196,'sky','86','Продажи и поддержка','Сотрудники оформляют заказы\nи отвечают на вопросы клиентов.','Видеосвязь и телефония'],
+   ['Склад','iso-branch',303,'amber','32','Сборка заказов','Сборщики получают список товаров\nи сверяют штрихкоды на упаковке.','Сеть для сканеров'],
+   ['Производство','iso-factory',266,'lagoon','48','Контроль качества','Мастера проверяют готовые изделия\nи передают партии на склад.','Учёт готовой продукции']
+  ];
+  s.states=sites.map(row=>row[0]);
+  sites.forEach(([name,symbol,w,scheme,n,task,body,need],i)=>{
+   const x=110+594*i;
+   if(i<2)g('wire-line',x+501,434,103,44,{motionMs:2600});
+   rect(x,273,510,388,pale,30);
+   only([i],rect(x,273,510,388,'#e1e9f2',30),rect(x+37,633,436,6,red,3));
+   art(symbol,x+(510-w)/2,300,w,palette(scheme));
+   t(name,x+18,562,474,39,{...center,...bold});
+   copy('0'+(i+1),x+27,299,68,24,mono);
+   link(i,name,x,273,510,388,others(s,i));
+   only([i],t(n,110,717,342,112,{...bold,fill:red}),copy('сотрудников',114,860,343,34),
+    t(task,546,743,706,40,bold),copy(body,546,817,705,32),
+    copy('Что важно для работы',1300,747,510,30),t(need,1300,815,510,36,{...bold,fill:ink}))
+  });
+  for(const x of [477,1248])rect(x,741,2,172,'#d7dee6')
+ });
+
+scene('infra-latency','Куда уходят 120 мс','Диаграмма времени ответа. Нажмите на этап запроса и узнайте его вклад в общую задержку.',true,
+ ({s,t,rect,only,copy,link,art,red})=>{
+  const steps=[
+   ['Шлюз',12,'iso-gateway','Шлюз принимает запрос\nи выбирает сервис.'],
+   ['Приложение',36,'infra-services','Сервис проверяет заказ\nи готовит запрос в базу.'],
+   ['База данных',54,'iso-database','Самый долгий этап. База\nищет товары и остатки.'],
+   ['Ответ',18,'infra-api','Приложение собирает ответ\nи отправляет его клиенту.']
+  ];
+  s.states=steps.map(v=>v[0]);
+  t('Куда уходят 120 мс',108,133,1320,76,bold);
+  copy('Выберите строку, чтобы разобрать время ответа сервиса.',112,249,1590,33);
+  rect(110,354,1054,580,panel,28);
+  rect(1190,354,620,580,panel,28);
+  const xStart=422,unit=5.75;
+  for(let n=0;n<=120;n+=30){
+   const x=xStart+unit*n;
+   copy(String(n),x-44,392,88,25,{...center,...mono});
+   rect(x,443,2,444,'#4e5864')
+  }
+  copy('Время, мс',151,392,236,25);
+  let start=0;
+  steps.forEach(([label,ms,symbol,explanation],i)=>{
+   const y=451+111*i,x=xStart+unit*start;
+   const bar=unit*ms;
+   t(label,151,y+28,255,31);
+   rect(x,y+21,bar,52,'#93a7ba',10);
+   only([i],rect(111,y+14,6,65,red,3),rect(x,y+21,bar,52,red,10));
+   link(i,label,112,y,1048,98,others(s,i));
+   const proportion=Math.round(ms/120*100);
+   only([i],t(ms+' мс',1230,413,346,80,bold),
+    copy(proportion+'% времени',1235,535,336,31,{fill:mint}),
+    art(symbol,1619,408,146),rect(1234,644,527,2,'#515a69'),
+    t(label,1233,687,540,41,bold),copy(explanation,1234,771,532,32));
+   start+=ms
+  })
+ });
+
+scene('infra-failover','Какая площадка принимает заказы','Переключите маршрут между основной и резервной площадками. Видно, куда идут новые заказы.',false,
+ ({s,t,art,rect,g,only,copy,tabs,ink,red})=>{
+  s.states=['Обычный режим','Сбой на площадке','Работа на резерве','Возврат'];
+  t('Какая площадка принимает заказы',110,133,1700,69,bold);
+  tabs(s.states,110,259,1700);
+  art('infra-balancer',112,498,326);
+  t('Балансировщик',108,727,345,31,{...center,...bold});
+  for(const [name,y,kind,on] of [['Север',379,'sky',[0,3]],['Юг',658,'lagoon',[2]]]){
+   const upper=y===379;
+   rect(731,y,464,232,pale,25);
+   art('iso-datacenter',755,y+49,170,palette(kind));
+   t(name,962,y+57,204,36,bold);
+   const idle=all(s).filter(k=>!on.includes(k)&&(!upper||k!==1));
+   only(idle,copy('В резерве',963,y+122,197,27));
+   only(on,rect(731,y+40,7,152,teal,3),
+    t('Работает',963,y+122,197,27,{fill:teal,...bold}),
+    g(upper?'wire-rise':'wire-bend',430,upper?482:596,306,upper?151:192,{motionMs:2200}));
+   if(upper)only([1],rect(731,y+40,7,152,red,3),t('Сбой',963,y+122,197,27,{fill:red,...bold}))
+  }
+  const descriptions=[
+   ['Север','Основная площадка\nпринимает заказы. Южная\nплощадка ждёт в резерве.'],
+   ['Пауза','Северная площадка\nнедоступна. Новые заказы\nждут в очереди.'],
+   ['Юг','Резервная площадка\nпринимает заказы\nи разбирает очередь.'],
+   ['Север','Сервис восстановлен.\nПосле проверки команда\nвернула прежний маршрут.']
+  ];
+  descriptions.forEach(([label,body],i)=>only([i],
+   t(label,1279,509,534,72,{fill:i===1?red:ink,...bold}),copy(body,1282,630,526,33)));
+  copy('Куда идут заказы',1283,447,517,30);
+  only([1],art('infra-queue',491,522,176,palette('amber')))
+ });
+
+scene('infra-restore','Какую копию восстановить','Сравните три точки восстановления и выберите самую свежую проверенную копию до ошибки в данных.',true,
+ ({s,t,art,rect,link,only,copy,red,muted})=>{
+  const points=[
+   ['08:00','24 810','1 ч 45 мин','Копия исправна. Придётся заново\nвнести заказы почти за два часа.','Подходит с оговоркой'],
+   ['10:00','25 083','После ошибки','В копию попала ошибка, которая\nвозникла в 09:45. Выберите более\nраннюю версию.','Не подходит'],
+   ['09:30','25 021','15 минут','Последняя проверенная копия\nдо ошибки. Останется сверить\nзаказы за четверть часа.','Оптимальный выбор']
+  ];
+  s.states=points.map(v=>'Копия за '+v[0]);
+  t('Какую копию восстановить?',110,131,1660,70,bold);
+  copy('В 09:45 в реестр внесли неверные цены. Выберите копию и сравните последствия.',112,240,1695,33);
+  rect(672,359,1137,575,panel,30);
+  art('ops-backup',1513,398,203);
+  [0,2,1].forEach((i,j)=>{
+   const [time,count,gap,body,status]=points[i],y=359+j*201;
+   const accent=[muted,red,mint][i];
+   rect(110,y,521,173,panel,22);
+   only([i],rect(110,y,521,173,'#424d5c',22),rect(110,y+36,7,101,red,3));
+   art('infra-shelf',144,y+37,132);
+   t(time,316,y+30,270,45,{...mono,...bold});
+   copy(count+' заказов',318,y+100,284,26);
+   link(i,'Копия за '+time,110,y,521,173,others(s,i));
+   only([i],t(gap,724,469,774,73,bold),t(status,727,661,1004,44,{...bold,fill:accent}),
+    copy(body,728,746,986,33))
+  });
+  copy('Отставание копии от момента сбоя',729,412,760,28);
+  rect(724,612,1025,2,'#4d5867')
+ });
+
+scene('infra-cloud','Переезд сервиса в облако','Проследите, где работают три компонента приложения во время поэтапного переезда в облако.',false,
+ ({s,t,tabs,rect,copy,art,g,only,red})=>{
+  s.states=['До переезда','Веб-приложение','Файлы','База данных'];
+  t('Переезд сервиса в облако',110,130,1690,69,bold);
+  tabs(s.states,110,251,1700);
+  const lanes=[
+   ['Веб-приложение','infra-services','Масштабируем при росте нагрузки'],
+   ['Файлы','iso-documents','Сверяем число и размер файлов'],
+   ['База данных','iso-database','Проверяем записи после переноса']
+  ];
+  const paleBlue='#e6eefb';
+  rect(768,385,478,556,pale,22);
+  rect(1271,385,539,556,paleBlue,22);
+  t('Свой ЦОД',784,421,446,34,{...center,...bold});
+  t('Облако',1288,421,505,34,{...center,...bold});
+  s.states.forEach((v,i)=>only([i],t(i+' из 3 в облаке',110,420,610,35,{...bold,fill:red})));
+  lanes.forEach(([name,model,explain],i)=>{
+   const y=497+146*i;
+   t(name,110,y+23,621,35,bold);
+   copy(explain,111,y+80,642,28);
+   if(i<2)rect(110,y+136,614,2,'#d7dee7');
+   const local=all(s).filter(n=>n<=i),cloud=all(s).filter(n=>n>i);
+   const w=[152,96,86][i];
+   only(local,art(model,1007-w/2,y+14,w,palette('carbon')));
+   only([i+1],g('wire-arrow',998,y+34,434,65,{ink:teal,accent:teal,motionMs:2480}));
+   only(cloud,art(model,1541-w/2,y+14,w,palette('sky')))
+  })
+ });
+
+scene('infra-rollout','Кому видна новая версия','Измените долю пользователей новой версии. Сравните размеры групп и результаты проверки перед следующим этапом.',true,
+ ({s,t,rect,copy,art,only,link})=>{
+  const phases=[
+   [5,'Пилот','Проверяем, могут ли участники\nоформить заказ и получить чек.'],
+   [25,'Первая группа','Сравниваем ошибки оплаты\nв старой и новой версиях.'],
+   [50,'Половина аудитории','Проверяем время ответа\nпри возросшей нагрузке.'],
+   [100,'Полный выпуск','Все клиенты видят новую версию.\nКоманда следит за обращениями.']
+  ];
+  s.states=phases.map(([value])=>value+'% пользователей');
+  t('Кому видна новая версия?',106,133,1630,72,bold);
+  copy('Выберите долю пользователей. В этом примере сервисом пользуются 2 000 человек.',112,246,1700,32);
+  phases.forEach(([percent,title,body],i)=>{
+   const x=110+i*234;
+   rect(x,364,214,78,panel,16);
+   only([i],rect(x,364,214,78,'#f3f6f9',16));
+   only([i],t(percent+'%',x,383,214,33,{...center,...bold,fill:'#212121'}));
+   only(others(s,i),t(percent+'%',x,383,214,33,center));
+   link(i,title,x,364,214,78,others(s,i));
+   const users=percent*20;
+   only([i],t(title,1111,376,702,41,bold),
+    t(String(users).replace(/(\d)(\d{3})$/,'$1\u00a0$2'),1106,508,687,105,{...bold,fill:mint}),
+    copy('пользователей новой версии',1113,649,694,31),
+    copy(body,1112,788,699,33))
+  });
+  for(let k=0;k<20;k++){
+   const x=110+(k%5)*187,y=506+Math.floor(k/5)*88;
+   rect(x,y,166,69,'#424d5a',14);
+   const states=all(s).filter(i=>k<phases[i][0]/5);
+   only(states,rect(x,y,166,69,mint,14))
+  }
+  rect(110,892,24,24,mint,5);
+  copy('Новая версия',151,885,247,28);
+  rect(411,892,24,24,'#647586',5);
+  copy('Старая версия',452,885,238,28);
+  copy('Блок = 100 человек',734,885,296,28);
+  rect(1112,739,690,2,'#495360');
+  art('infra-pipeline',1603,465,170)
+ });
+})(globalThis);
+
+/* Сюжеты об одном учебном отчёте. Все роли, сроки и записи задаёт автор. */
+((G)=>{
+'use strict';
+const scene=G.PTInteractive('access');
+const white='#ffffff',ink='#212121',paper='#f2f5f8',line='#d8e0eb',panel='#30353c';
+const others=(list,current)=>list.map((_,i)=>i).filter(i=>i!==current);
+function fit(symbol,maxHeight,maxWidth=Infinity){
+ const {w,h}=G.PTGraphics.find(symbol);
+ const width=Math.min(maxWidth,Math.floor(maxHeight*w/h));
+ return [width,Math.round(width*h/w)]
+}
+const strong={fontWeight:600},center={align:'center'},mono={mono:true,fontWeight:400};
+
+scene('access-roles','Кто может менять отчёт','Нажмите на роль в матрице прав. Сравните права на просмотр, правку, публикацию и выдачу доступа.',false,
+ ({s,head,t,copy,rect,art,only,link,muted})=>{
+  const roles=[
+   ['Читатель','guard-smartcard','Читает готовый отчёт.\nИсходные данные скрыты.'],
+   ['Редактор','guard-signature','Готовит новую версию.\nПередаёт её на проверку.'],
+   ['Владелец','guard-directory','Утверждает версию отчёта\nи назначает роли команде.']
+  ];
+  s.states=roles.map(r=>r[0]);
+  head('Кто может менять отчёт');
+  copy('Выберите столбец, чтобы посмотреть права каждой роли.',112,239,1640,34);
+  rect(110,344,526,587,paper,30);
+  const permissions=['Читать отчёт','Менять текст','Публиковать','Назначать роли'];
+  const levels=[1,2,4];
+  copy('Действие',703,381,280,29);
+  roles.forEach(([name,symbol,detail],i)=>{
+   const x=1031+i*263,[w,h]=fit(symbol,246,348),rest=others(roles,i);
+   const image=art(symbol,Math.round(373-w/2),Math.round(525-h/2),w);
+   only([i],image,t(name,126,703,494,46,{...center,...strong}),
+    copy(detail,127,787,492,30,center),rect(x,349,250,577,'#fdf0ef',20),rect(x,349,250,86,'#bd191f',20));
+   only(rest,rect(x,349,250,86,paper,20),t(name,x+5,373,240,32,center));
+   only([i],t(name,x+5,373,240,32,{...center,...strong,fill:white}));
+   permissions.forEach((_,j)=>art(j<levels[i]?'icon-check':'icon-minus',x+102,480+j*121,46,
+    {ink:j<levels[i]?'#08705d':muted,alt:j<levels[i]?'Разрешено':'Недоступно'}));
+   link(i,'Роль · '+name,x,349,250,577,rest)
+  });
+  permissions.forEach((value,i)=>{
+   t(value,703,486+i*121,326,32);
+   rect(701,558+i*121,1105,2,line)
+  })
+ });
+
+scene('access-request','Как ответить на заявку','Выберите одно из трёх решений по заявке подрядчика. Обсудите последствия и попробуйте другой ответ.',true,
+ ({s,t,copy,rect,art,only,link,ink})=>{
+  const options=[
+   ['Открыть всю папку','Слишком много данных','В папке есть черновики и контакты.\nПодрядчику нужна только сводка.','guard-classes'],
+   ['Отклонить заявку','Работа остановится','Без отчёта подрядчик не проверит\nитоги. Уточните, что можно передать.','guard-quarantine'],
+   ['Дать доступ к сводке','Задача решена','Подрядчик увидит итоговые числа.\nКонтакты останутся у команды.','guard-mask']
+  ];
+  s.states=['Заявка',...options.map(o=>o[0])];
+  t('Как ответить на заявку?',110,138,1690,69,strong);
+  rect(110,293,801,623,white,30);
+  art('icon-folder',161,347,55,{ink:'#bc171e'});
+  t('Заявка № 208',244,351,549,36,{fill:'#212121',...strong});
+  rect(163,438,695,2,line);
+  [['От кого','Подрядчик'],['Задача','Сверить итоги за май'],['Запрос','Папка «Отчёты»']].forEach(([k,v],i)=>{
+   copy(k,162,481+i*79,188,30,{fill:'#505a68'});
+   t(v,363,479+i*79,496,33,{fill:'#212121'})
+  });
+  rect(162,738,696,126,paper,18);
+  copy('В папке лежат сводка, черновики\nи контакты участников.',192,761,648,31,{fill:'#374250'});
+  only([0],copy('Какое решение вы примете?',995,342,814,37,{fill:ink}));
+  options.forEach(([action,result,why,symbol],i)=>{
+   const y=452+i*138,n=i+1;
+   only([0],rect(992,y,816,111,panel,21),t('0'+n,1026,y+35,85,32,{...mono,fill:'#ff8387'}),
+    t(action,1112,y+32,610,37),art('icon-arrow-right',1721,y+34,43,{ink}));
+   link(n,action,992,y,816,111,[0]);
+   const [w]=fit(symbol,223,315);
+   only([n],art(symbol,994,294,w),t(result,991,557,824,54,strong),copy(why,994,649,817,36))
+  });
+  only([1,2,3],rect(993,807,490,93,panel,20),t('←   Выбрать другой ответ',1010,833,456,33,center));
+  link(0,'Вернуться к заявке',993,807,490,93,[1,2,3])
+ });
+
+scene('access-window','Когда закроется доступ','Нажмите на время. Проследите согласование, начало и завершение временного доступа к сводке.',false,
+ ({s,t,copy,rect,art,only,link,red,muted})=>{
+  const events=[
+   ['09:00','Запрос','Заявка на проверке','Владелец сверяет цель запроса\nи время работы подрядчика.','guard-audit',true],
+   ['10:00','Начало','Сводка доступна','Подрядчик может читать сводку\nв течение двух часов.','guard-expiry',false],
+   ['11:45','Напоминание','Осталось 15 минут','Подрядчик получает напоминание\nи завершает проверку отчёта.','guard-mfa',false],
+   ['12:00','Завершение','Доступ закрыт','Срок истёк. В журнале появилась\nзапись о завершении доступа.','guard-vault',true]
+  ];
+  s.states=events.map(([time,name])=>time+' · '+name);
+  t('Два часа на проверку',111,133,1190,69,strong);
+  copy('Выберите время на шкале',1274,166,534,31,{align:'right'});
+  rect(110,274,1699,418,paper,31);
+  events.forEach(([time,action,heading,detail,symbol,closed],i)=>{
+   const x=110+437*i,rest=others(events,i);
+   const [w]=fit(symbol,320);
+   only([i],art(symbol,Math.round(393-w/2),321,w),t(heading,731,367,1062,60,strong),
+    copy(detail,734,482,1039,38),art(closed?'icon-lock':'icon-eye',730,309,39,{ink:red}),
+    copy('Сводка за май',789,313,740,27,{fill:red,...mono}));
+   if(i<3)art('wire-line',x+190,733,437,{h:40,motionMs:2700});
+   only([i],rect(x+166,729,48,48,'#d91010',24),rect(x+180,743,20,20,white,10),
+    rect(x,799,383,149,'#212121',22));
+   only(rest,rect(x+176,739,28,28,muted,14),rect(x,799,383,149,paper,22));
+   for(const [which,fill] of [[[i],white],[rest,ink]])only(which,
+    t(time,x+8,816,367,48,{...center,...mono,fill}),
+    t(action,x+8,888,367,28,{...center,fill}));
+   link(i,'Время · '+time,x,724,383,224,rest)
+  })
+ });
+
+scene('access-mask','Какие данные увидит получатель','Переключайте вид отчёта между поддержкой, аналитиком и партнёром. Меняются поля, маски и сводные числа.',true,
+ ({s,t,copy,rect,art,only,tabs,muted})=>{
+  s.states=['Поддержка','Аналитик','Партнёр'];
+  t('Что увидит получатель?',110,137,1710,69,strong);
+  tabs(s.states,110,270,1699,{h:79,size:31});
+  rect(110,407,1133,521,panel,28);
+  const views=[
+   ['Обращения за май','Внутри команды','Сотрудник видит имя и тему,\nчтобы ответить автору.','guard-directory'],
+   ['Данные для анализа','Без имён','Для подсчёта обращений\nдостаточно кода и темы.','guard-mask'],
+   ['Сводка для партнёра','Только итоги','Партнёр видит количество\nобращений по каждой теме.','guard-classes']
+  ];
+  const entries=[['Лев С.','Вход','Закрыто'],['Ия Р.','Отчёты','В работе'],['Роман К.','Вход','В работе'],['Нина В.','Почта','Закрыто']];
+  views.forEach(([name,level,why,symbol],i)=>{
+   const w=i===2?333:250;
+   only([i],t(name,159,453,1024,41,strong),art(symbol,Math.round(1537-w/2),427,w),
+    t(level,1282,735,532,41,{...center,...strong}),copy(why,1275,820,540,32,center))
+  });
+  const col=(val,x,y,w)=>t(val,x,y,w,31);
+  const label=(val,x,y,w)=>copy(val,x,y,w,26,{fill:muted});
+  only([0],label('Автор',160,554,355));
+  only([1],label('Код',160,554,355));
+  only([0,1],label('Тема',540,554,332),label('Статус',901,554,284));
+  entries.forEach(([name,topic,status],i)=>{
+   const y=622+i*74;
+   only([0],col(name,160,y,353));only([1],t('А-0'+(i+1),160,y,353,30,mono));
+   only([0,1],rect(159,y-17,1032,2,'#485260'),col(topic,540,y,331),col(status,901,y,284))
+  });
+  only([2],label('Тема',160,554,332),label('Обращения',960,554,225));
+  ['Вход','Отчёты','Почта'].forEach((topic,i)=>{
+   const n=entries.filter(row=>row[1]===topic).length,y=622+i*92;
+   only([2],col(topic,160,y,353),rect(500,y+4,176*n,30,'#ff8387',7),t(String(n),965,y,205,32,mono))
+  })
+ });
+
+scene('access-path','Куда попадает отчёт','Нажмите на любой этап пути документа. Узнайте, какой файл получает каждая команда и кто отвечает за него.',false,
+ ({s,t,copy,rect,art,only,link,red})=>{
+  const route=[
+   ['Черновик','icon-pencil','Автор','Рабочая таблица','Собирает обращения за месяц\nи проверяет записи в реестре.','infra-registry'],
+   ['Сверка','icon-check','Руководитель','Проверенная версия','Сравнивает итог с реестром\nи подтверждает числа за май.','guard-hash'],
+   ['Отправка','icon-arrow-right','Координатор','Сводка без имён','Передаёт партнёру только итоги\nпо темам обращений.','ops-mailbox'],
+   ['Архив','icon-archive','Владелец отчёта','Утверждённая копия','Сохраняет сводку вместе с датой\nотправки и номером версии.','guard-worm']
+  ];
+  s.states=route.map(a=>a[0]);
+  t('Путь отчёта за май',110,138,1600,69,strong);
+  copy('Выберите этап, чтобы узнать, кто работает с файлом.',112,233,1630,32);
+  rect(110,619,1700,321,paper,26);
+  route.forEach(([step,icon,role,file,detail,symbol],i)=>{
+   const x=110+460*i,rest=others(route,i);
+   if(i<3)art('wire-arrow',x+320,408,140,{h:48,motionMs:1700});
+   only([i],rect(x,344,320,177,'#212121',24),art(icon,x+130,376,60,{ink:white}),t(step,x+10,459,300,33,{fill:white,...center}),
+    Object.assign(rect(x+140,598,40,40,paper,4),{rotation:45}));
+   only(rest,rect(x,344,320,177,paper,24),art(icon,x+130,376,60,{ink:red}),t(step,x+10,459,300,33,center));
+   link(i,'Этап · '+step,x,344,320,177,rest);
+   const [w,h]=fit(symbol,233,379);
+   only([i],art(symbol,Math.round(362-w/2),Math.round(780-h/2),w),
+    t(file,628,717,1082,51,strong),copy(role,631,659,1030,28,{fill:red}),
+    copy(detail,631,807,1110,35))
+  })
+ });
+
+scene('access-storage','Как долго хранятся копии','Выберите вид копии и сравните три учебных срока хранения. Справа показано действие по окончании срока.',true,
+ ({s,t,copy,rect,art,only,link,red,ink})=>{
+  const copies=[
+   ['Временная выгрузка',1,'день','Проверить выгрузку','После сверки удалить файл\nиз рабочей папки.','guard-shredder'],
+   ['Рабочая таблица',30,'дней','Завершить сверку','Сохранить итоги и удалить\nпромежуточные расчёты.','guard-audit'],
+   ['Итоговый отчёт',90,'дней','Пересмотреть срок','Владельцу решить, нужно ли\nпродлить хранение отчёта.','guard-vault']
+  ];
+  s.states=copies.map(c=>c[0]);
+  t('Срок хранения зависит от копии',110,135,1700,69,strong);
+  copy('Выберите файл. Сроки указаны для учебного проекта.',112,236,1698,33);
+  rect(1100,335,706,602,panel,30);
+  copies.forEach(([label,days,unit,task,action,symbol],i)=>{
+   const y=366+i*193,rest=others(copies,i);
+   only([i],t(label,114,y,748,38,{...strong,fill:red}),
+    rect(114,y+83,Math.max(14,days*10),35,'#ff7b7f',9));
+   only(rest,t(label,114,y,748,38,{fill:ink}),rect(114,y+83,Math.max(14,days*10),35,'#79889c',9));
+   copy(days+' '+unit,783,y+7,230,30,{align:'right',...mono});
+   link(i,'Копия · '+label,110,y-20,910,157,rest);
+   const [w]=fit(symbol,281);
+   only([i],art(symbol,Math.round(1453-w/2),371,w),
+    t(task,1120,707,666,46,{...center,...strong}),copy(action,1120,801,666,34,center))
+  })
+ });
+})(globalThis);
+
+/* Сценарии для совместной работы с владельцами сервисов и руководителями. */
+((G)=>{
+'use strict';
+const scene=G.PTInteractive('decisions');
+const teal='#087562', soft='#eef1f5', white='#ffffff';
+const other=(s,i)=>s.states.map((_,n)=>n).filter(n=>n!==i);
+scene('plan-load','Как разделить время команды','Сравните три варианта плана на неделю. Выберите режим и посмотрите, на что уйдут 120 часов.',false,
+ ({s,head,rect,t,copy,only,tabs,ink,red})=>{
+  s.states=['Обычная неделя','Перед запуском','После сбоя'];
+  head('Как разделить время команды');
+  tabs(s.states,110,246,1700);
+  const items=[
+   ['Обращения',ink],['Проверки',red],['Улучшения',teal]
+  ];
+  items.forEach(([label,color],i)=>{
+   const x=110+i*575;
+   rect(x,385,22,22,color,6);t(label,x+40,376,468,32)
+  });
+  const plans=[
+   [[48,42,30],'На доработки остаётся четверть недели.'],
+   [[30,72,18],'Перед запуском выделим на проверки 72 часа.'],
+   [[84,24,12],'Сначала разберём очередь обращений.']
+  ];
+  plans.forEach(([[a,b,c],note],i)=>{
+   let x=110;
+   [a,b,c].forEach((hours,j)=>{
+    const w=1680*hours/120;
+    only([i],rect(x,459,w,188,items[j][1],14),t(hours+' ч',x+5,520,w-10,52,{fill:white,align:'center',fontWeight:600}));
+    x+=w+10
+   });
+   only([i],t(note,110,753,1680,52,{fontWeight:600}))
+  });
+  copy('Нажмите на вариант плана. В каждом случае у команды есть 120 часов.',112,868,1700,31)
+ });
+scene('ask-pilot','Что проверить в пилоте','Выберите цель пилота и откройте критерий приёмки. Каждая цель ведёт к своему результату.',true,
+ ({s,head,art,rect,t,copy,only,link,red})=>{
+  const choices=[
+   ['Охват','ops-radar','Сверить список сервисов','Сравните перечень в системе\nс согласованным реестром.','Видны все 40 сервисов'],
+   ['Скорость','infra-queue','Измерить время ответа','Засеките время от поступления\nзаявки до первого ответа.','Медиана до 15 минут'],
+   ['Отчётность','guard-audit','Проверить отчёт','Попросите владельца найти\nсвои задачи в выгрузке.','У всех задач есть сроки']
+  ];
+  s.states=['Выбор цели',...choices.map(v=>v[0])];
+  head('Что проверить в пилоте');
+  only([0],copy('Выберите цель, чтобы увидеть условие приёмки.',112,246,1660,35));
+  choices.forEach(([name,sym,title,detail,goal],i)=>{
+   const x=110+i*574,k=i+1;
+   only([0],rect(x,355,552,545,'#303640',28),art(sym,x+153,398,244),
+    t(name,x+40,729,485,50,{fontWeight:600}),copy('Показать критерий  →',x+40,822,488,30,{fill:'#ff9296'}));
+   link(k,name,x,355,552,545,[0]);
+   only([k],art(sym,135,355,415),copy('Цель пилота  /  '+name,691,290,1090,30,{fill:red}),
+    t(title,689,372,1110,61,{fontWeight:600}),copy(detail,692,484,1085,40),
+    rect(688,662,1118,132,'#303640',20),t(goal,726,694,1050,50,{fontWeight:600}))
+  });
+  only([1,2,3],t('←   Все цели',689,867,380,34,{fill:red}));
+  link(0,'Все цели',672,843,367,94,[1,2,3])
+ });
+scene('review-volume','Как менялась нагрузка','Нажмите на показатель слева. Справа откроется график с исходными данными и выводом для команды.',false,
+ ({s,t,rect,copy,only,link,art,ink,red})=>{
+  const stats=[
+   ['Новые заявки','Поток за неделю','plot-bars',[['Пн',38],['Вт',41],['Ср',60],['Чт',43],['Пт',33],['Сб',14],['Вс',11]],'Больше всего заявок пришло в среду.'],
+   ['Очередь','Остаток на конец месяца','plot-trend',[['Янв',82],['Фев',79],['Мар',68],['Апр',72],['Май',56],['Июн',43]],'В июне очередь стала короче на 13 заявок.'],
+   ['Темы','О чём пишут чаще всего','plot-donut',[['Доступ',98],['Ошибки',66],['Настройка',52],['Прочее',24]],'Чаще всего нужна помощь с доступом.']
+  ];
+  s.states=stats.map(v=>v[0]);
+  t('Как менялась\nнагрузка',108,145,615,78,{fontWeight:600});
+  copy('Выберите показатель',111,414,550,31);
+  stats.forEach(([label,title,symbol,series,note],i)=>{
+   const y=492+i*128;
+   rect(110,y,534,110,soft,17);
+   only([i],rect(110,y,534,110,'#fde8e8',17),rect(110,y+18,6,74,red,3));
+   t(label,140,y+31,400,38);t('→',557,y+28,69,41,{fill:red});
+   link(i,label,110,y,534,110,other(s,i));
+   only([i],t(title,750,171,1056,50,{fontWeight:600}),art(symbol,742,268,1060,{series,motion:'build',motionMs:1300,loop:false}),
+    copy(note,748,910,1062,32,{fill:ink}))
+  })
+ });
+scene('release-vote','Можно ли выпускать обновление','Предложите участникам выбрать решение по результатам проверки. Нажмите на ответ, разберите последствия и попробуйте ещё раз.',false,
+ ({s,head,t,copy,art,rect,only,link,red})=>{
+  s.states=['Условия','Выпустить сейчас','Отложить','Пробный запуск'];
+  head('Можно ли выпускать обновление?');
+  const answers=[
+   ['Выпустить сейчас','Риск для всех филиалов','Изменения затронут сразу 48 точек.\nЕсли возникнет ошибка, остановить\nпридётся весь выпуск.','ops-risk'],
+   ['Отложить','Ещё одна проверка','Команда успеет повторить тесты.\nИсправление попадёт в филиалы\nтолько на следующей неделе.','guard-audit'],
+   ['Пробный запуск','Сначала один филиал','Проверьте работу на одной точке.\nОстальные подключайте после\nподтверждения от сотрудников.','iso-branch']
+  ];
+  copy('До окна обновления один час. В 47 филиалах тест пройден, в одном результат неизвестен.',111,252,1690,34);
+  only([0],t('Как поступим?',110,418,785,79,{fontWeight:600}),
+   copy('Выберите один из вариантов\nи обсудите последствия.',113,551,849,41),art('infra-pipeline',1177,345,422));
+  answers.forEach(([label,title,detail,sym],i)=>{
+   const k=i+1,x=110+574*i;
+   only([k],t(title,110,388,1154,64,{fontWeight:600}),copy(detail,113,510,1096,40),art(sym,1361,328,314));
+   rect(x,802,550,124,soft,20);
+   only([k],rect(x,802,550,124,'#fde8e8',20),rect(x+25,918,500,5,red,2));
+   t(label,x+9,841,532,37,{align:'center',fontWeight:600});
+   link(k,label,x,802,550,124,other(s,k));
+   link(0,'К условиям',x,802,550,124,[k])
+  });
+  only([1,2,3],copy('Нажмите на выбранное решение ещё раз, чтобы вернуться к вопросу.',112,733,1680,28))
+ });
+scene('plan-quarter','Что войдёт в план квартала','Переключайте месяцы на шкале. Откройте весь квартал, чтобы сопоставить сроки трёх направлений.',true,
+ ({s,head,rect,t,only,link,red})=>{
+  s.states=['Апрель','Май','Июнь','Весь квартал'];
+  head('Что войдёт в план квартала');
+  const rows=[
+   ['Реестр сервисов',0,1.35,'40 сервисов','Уточняем владельцев сервисов и проверяем реестр.'],
+   ['Резервная площадка',.62,1.65,'2 тренировки','Проверяем, как команда переключает площадки.'],
+   ['Приёмка',1.8,1.2,'1 отчёт','Фиксируем результат и согласуем дальнейшие действия.']
+  ];
+  const width=405;
+  s.states.forEach((v,i)=>{
+   const x=i===3?110:571+width*i;
+   rect(x,279,389,80,'#303640',14);
+   only([i],rect(x,279,389,80,'#512c32',14),rect(x+18,353,353,5,red,3));
+   t(v,x+5,298,379,34,{align:'center'});
+   link(i,v,x,279,389,80,other(s,i))
+  });
+  rows.forEach(([label,offset,span,goal,detail],i)=>{
+   const y=405+127*i,x=571+offset*width,w=span*width-16;
+   t(label,112,y+23,444,33);
+   rect(571,y,1199,89,'#303640',14);
+   rect(x,y,w,89,'#465160',14);
+   only([i,3],rect(x,y,w,89,'#9b2731',14));
+   t(goal,x+27,y+23,w-40,33);
+   only([i],t(detail,110,835,1698,44,{fontWeight:500}))
+  });
+  only([3],t('Три направления, один срок приёмки — 30 июня.',110,835,1698,44));
+ });
+scene('meeting-brief','Один результат для трёх аудиторий','Выберите слушателя. Покажите один итог пилота через решение, рабочие задачи или разбор данных.',false,
+ ({s,t,copy,rect,art,only,link,red})=>{
+  const roles=[
+   ['Директор','Можно расширить пилот','Проверены все 40 сервисов. Предлагаем\nподключить ещё два подразделения.','field-meeting'],
+   ['Владелец сервиса','Нужны сроки по задачам','Для 36 сервисов работа завершена.\nДля остальных четырёх назначьте сроки.','ops-case'],
+   ['Аналитик','Нужно сверить данные','Проверьте четыре открытые записи.\nВ двух нет владельца, в двух нет срока.','ops-correlation']
+  ];
+  s.states=roles.map(v=>v[0]);
+  t('Итоги пилота',108,140,1310,77,{fontWeight:600});
+  copy('Кому показываем результат?',112,270,1150,35);
+  roles.forEach(([name,title,body,sym],i)=>{
+   const x=110+i*574;
+   rect(x,372,550,182,soft,23);
+   only([i],rect(x,372,550,182,'#fde8e8',23),rect(x+25,548,500,5,red,2));
+   const rec=G.PTGraphics.find(sym),w=Math.min(142,Math.round(142*rec.w/rec.h));
+   art(sym,x+(165-w)/2,Math.round(463-w*rec.h/rec.w/2),w);
+   t(name,x+166,441,378,34,{fontWeight:600});link(i,name,x,372,550,182,other(s,i));
+   only([i],t(title,111,647,1202,63,{fontWeight:600}),copy(body,113,769,1233,39))
+  });
+  t('90%',1370,611,442,134,{align:'center',fontWeight:600,fill:teal});
+  copy('36 из 40 закрыто',1358,807,459,35,{align:'center'})
+ });
 })(globalThis);
 
 /* Единая палитра вставки для холста, схем и готовых сцен. */
@@ -15936,7 +16676,9 @@ function open({api,object,choose,mode='add',initial}){
  const chosen=byId.get(object?.symbol);
  let category=initial||(chosen?chosen.kind+'@'+chosen.group:node?'icons':full?'templates':'devices@Устройства');
  const series=G.PTCompositions.series,allScenes=G.PTCompositions.items;
- let movement='all';
+ let movement='all',topic='';
+ const topics=G.PTCompositions.topics;
+ const inTopic=()=>category==='series@dynamics'&&!input.value.trim()&&topic;
  const isModels=()=>category==='models'||category.startsWith('models@');
  const isScenes=()=>!input.value&&(category==='templates'||category.startsWith('series@'));
  let palette=node?null:object?object.palette:{...defaultPalette};
@@ -15948,7 +16690,7 @@ function open({api,object,choose,mode='add',initial}){
  function composition(r){
   const scene=G.PTCompositions.make(r.id),clip=dom('div','pg-slide'),stage=dom('div','pg-stage');
   clip.style.background=scene.dark?'#212121':'#fff';clip.append(stage);
-  G.PTCanvas.paint(stage,G.PTCanvas.state(scene,G.PTCanvas.count(scene)-1,Infinity),api.src);
+  G.PTCanvas.paint(stage,G.PTCanvas.state(scene,r.topic&&scene.states?0:G.PTCanvas.count(scene)-1,Infinity),api.src);
   observer.observe(clip);return clip
  }
  function listSide(){
@@ -15964,7 +16706,8 @@ function open({api,object,choose,mode='add',initial}){
   nav('recent','Недавние',prefs.recent.filter(id=>byId.has(id)).length);
   if(full)nav('objects','Все объекты',A.items.length);
   if(full)nav('templates','Готовые сцены',allScenes.length);
-  if(full&&category.startsWith('series@'))nav(category,series.get(category.slice(7)).label,allScenes.filter(v=>v.collection===category.slice(7)).length);
+  if(full&&series.has('dynamics'))nav('series@dynamics',series.get('dynamics').label,allScenes.filter(v=>v.collection==='dynamics').length);
+  if(full&&category.startsWith('series@')&&category!=='series@dynamics')nav(category,series.get(category.slice(7)).label,allScenes.filter(v=>v.collection===category.slice(7)).length);
   for(const [kind,name] of Object.entries(families)){
    const all=library.filter(r=>r.kind===kind);if(!all.length)continue;
    side.append(dom('h3','',name));
@@ -15985,7 +16728,7 @@ function open({api,object,choose,mode='add',initial}){
   }
   if(category==='objects')return search(input.value,A.items);
   if(input.value.trim())return search(input.value,library);
-  if(category.startsWith('series@'))return allScenes.filter(r=>r.collection===category.slice(7));
+  if(category.startsWith('series@'))return allScenes.filter(r=>r.collection===category.slice(7)&&(!inTopic()||r.topic===topic));
   if(['recent','stars'].includes(category))return prefs[category].map(id=>byId.get(id)).filter(Boolean);
   return groups.get(category)||library.filter(r=>r.kind===category)
  }
@@ -16036,7 +16779,7 @@ function open({api,object,choose,mode='add',initial}){
    const meta=series.get(r.collection);
    detail.append(btn('▶  Просмотреть по шагам',()=>G.PTContent.play(r,api),'pg-play'));
    const seriesTitle=dom('div','pg-series-note');
-   seriesTitle.append(dom('b','',meta.label),dom('p','',meta.description));
+   seriesTitle.append(dom('b','',topics?.get(r.topic)||meta.label),dom('p','',meta.description));
    detail.append(seriesTitle)
   }
   if(!isTemplate&&!node){
@@ -16098,9 +16841,9 @@ function open({api,object,choose,mode='add',initial}){
   const add=btn(action,chooseIt,'pg-add'),actions=dom('div','pg-actions');
   add.title=hint;group.append(tools,dom('p','',hint));actions.append(add);
   if(isTemplate){
-   const size=allScenes.filter(v=>v.collection===r.collection).length;
-   actions.append(btn('Вставить все слайды серии · '+size,()=>{
-    const slides=G.PTCompositions.collection(r.collection);
+   const batch=allScenes.filter(v=>v.collection===r.collection&&(!inTopic()||v.topic===topic));
+   actions.append(btn((inTopic()?'Вставить все слайды темы':'Вставить все слайды серии')+' · '+batch.length,()=>{
+    const slides=batch.map(v=>G.PTCompositions.make(v.id));
     modal.close();modal.remove();api.insertSeries(slides)
    },'pg-batch'))
   }
@@ -16126,6 +16869,21 @@ function open({api,object,choose,mode='add',initial}){
   grid.replaceChildren();
   grid.dataset.size=icons?'s':isScenes()||rows.every(r=>['analytics','interfaces','connections','security','systems'].includes(r.kind))?'l':'m';
   head.replaceChildren(dom('b','',input.value?'Результаты поиска':side.querySelector('[aria-pressed=true] span')?.textContent||'Графика'),dom('span','',rows.length));
+  if(category==='series@dynamics'&&isScenes()&&topics){
+   const filter=dom('select','pg-topic');
+   filter.setAttribute('aria-label','Тема интерактивных сцен');
+   filter.add(new Option('Все темы',''));
+   for(const [id,title] of topics){
+    const size=allScenes.filter(r=>r.topic===id).length;
+    filter.add(new Option(title+' · '+size,id))
+   }
+   filter.value=topic;
+   filter.onchange=()=>{
+    topic=filter.value;selected=null;render(true);
+    head.querySelector('.pg-topic').focus({preventScroll:true})
+   };
+   head.append(filter)
+  }
   if(isModels()){
    input.placeholder='Поиск в выбранном разделе';
    const chips=dom('div','pg-chips');
@@ -16154,7 +16912,7 @@ function open({api,object,choose,mode='add',initial}){
    list.append(prev,chips,next);head.append(list);
    chips.scrollLeft=offset;edges()
   }
-  if(chipFocus){
+  if(chipFocus?.series||chipFocus?.movement){
    const kept=[...head.querySelectorAll('button')].find(b=>
      (chipFocus.series&&chipFocus.series===b.dataset.series)||(chipFocus.movement&&chipFocus.movement===b.dataset.movement));
    (kept||input).focus({preventScroll:true})
