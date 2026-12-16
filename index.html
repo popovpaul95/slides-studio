@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src about: 'self'; connect-src https://slides-studio-mcp.popovpaul95.chatgpt.site/api/bridge; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slides Studio 4.0.0</title>
+<title>Slides Studio 4.0.1</title>
 <style id="font"></style>
 <style>
 *{box-sizing:border-box}
@@ -24524,6 +24524,14 @@ function refreshed(o,source,bound){
   if(source[key]===undefined)delete result[key];
   else result[key]=structuredClone(source[key])
  }
+ const chart=bound&&G.SlidesGraphics.find(source.symbol);
+ if(chart?.kind==='analytics'&&(source.labels||source.parts)){
+  // В оригинале названия могут повторяться. Переносим только однозначные совпадения.
+  const positions=new Map();
+  (source.series||chart.series).forEach(([name],i)=>positions.set(name,positions.has(name)?null:i));
+  const ids=(o.series||chart.series).map(([name])=>positions.get(name)??null);
+  G.SlidesChartEditor.remapParts(source,result,ids)
+ }
  return result
 }
 async function refresh(item,selected,api,control,all){
@@ -26382,7 +26390,14 @@ function edit(o,commit,work){
    if(symbol===r.id&&same(source,series)&&same(columns,headers)&&originalOrder(ids))return;
    if(shared){
     if(o.alt===r.label)item.alt=next.label;
-    return G.SlidesSharedData.edit(slide,o,item,ids,detached)
+    const change=G.SlidesSharedData.edit(slide,o,item,ids,detached);
+    const table=doc.authoring.tables[shared.tableId];
+    for(const col of table.series){
+     if(shared.columns.slice(0,headers.length-1).includes(col.label))continue;
+     const lost=table.labels.filter((_,i)=>!ids.includes(i)&&col.values[i]!==null);
+     if(lost.length)change.notice.unshift('В ряду «'+col.label+'» удалятся значения для категорий «'+lost.join('», «')+'».')
+    }
+    return change
    }
    if(captions){
     captions.hidden=!plan.notice.length;
@@ -26521,7 +26536,7 @@ function openTable({object=null,title,columns,source,note=null,captions=null,wor
   const next=left.querySelectorAll('.pg-order')[j].querySelector('[data-move="'+(j-i)+'"]:enabled');
   (next||left.querySelector('[data-row="'+j+'"]')).focus()
  }
- function pasteTable(rows){
+ function replaceByName(rows,names=headers){
   function uniquePositions(list){
    const positions=new Map();
    list.forEach(([name],i)=>{
@@ -26537,10 +26552,8 @@ function openTable({object=null,title,columns,source,note=null,captions=null,wor
     throw Error('Категория «'+key+'» повторяется. Уточните названия перед вставкой.');
    return previous.get(key)
   });
-  // Сопоставляем переименованные строки по порядку, не занимая места найденных категорий.
-  const used=new Set(matches);
-  const rest=origins.filter((_,i)=>!used.has(i));
-  replace(rows,matches.map(i=>i==null?rest.shift()??null:origins[i]),0)
+  // Только ручная правка подписи сохраняет строку при смене имени.
+  replace(rows,matches.map(i=>i===undefined?null:origins[i]),0,names)
  }
  function fail(e){
   impact.show();pending=null;error.textContent=e.message;ok.disabled=true;
@@ -26603,7 +26616,7 @@ function openTable({object=null,title,columns,source,note=null,captions=null,wor
         !text.trim().split(/\r?\n/).every(s=>/[;,]/.test(s))))return;
      e.preventDefault();
      try{
-      pasteTable(cells(parse(text,draft.length,headers,selected())));G.SlidesRecovery?.changed()
+      replaceByName(cells(parse(text,draft.length,headers,selected())));G.SlidesRecovery?.changed()
      }catch(err){fail(err)}
     };
     table.append(input)
@@ -26652,7 +26665,7 @@ function openTable({object=null,title,columns,source,note=null,captions=null,wor
  }
  if(settings(type).defaults)foot.append(button('Вернуть пример',()=>{
   const {defaults,defaultHeaders}=settings(selected());
-  replace(cells(defaults),defaults.map((_,i)=>origins[i]??null),0,defaultHeaders.slice())
+  try{replaceByName(cells(defaults),defaultHeaders.slice())}catch(e){fail(e)}
  }));
  foot.append(error,button('Отмена',()=>d.close()),ok);
  main.append(left,right);d.append(main,foot);
