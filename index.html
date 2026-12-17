@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src about: 'self'; connect-src https://slides-studio-mcp.popovpaul95.chatgpt.site/api/bridge; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slides Studio 4.0.1</title>
+<title>Slides Studio 4.0.2</title>
 <style id="font"></style>
 <style>
 *{box-sizing:border-box}
@@ -1297,7 +1297,6 @@ body.studio3{min-width:0;--header:106px;--paper:#f0f2f5;--focus:#aa151b}
 .studio3 header .studioActions #graphics3:before{display:none}
 .studio3 header .studioActions :is(#graphics3,#models3){gap:0}
 .studio3 header .studioActions :is(#graphics3,#models3) svg{margin-right:7px}
-.studio3 header #models3 span{margin-right:.25em}
 .studio3 header #graphics3 span{margin-left:.25em}
 
 
@@ -1624,8 +1623,6 @@ body.studio3>main{grid-template-columns:var(--left-size,clamp(225px,19.5vw,314px
  .studio3 #list .slidePick{grid-template-columns:18px 1fr}
  .studio3 #list .thumb{display:none}
 }
-.studio3 header #models3 span{margin-right:0}
-.studio3 header #models3 .shortArt{display:none}
 
 #helpSearch{margin-top:10px}
 #helpMatches{margin:12px 0}
@@ -1678,10 +1675,6 @@ body.studio3[data-tool=publish]{--header:55px}
  .studio3 header .studioActions :is(#export,#pptx3) svg{display:none}
  .studio3 header .studioActions :is(#export,#pptx3) .compactFormat{display:inline}
 }
-@media(max-width:1460px){
- .studio3 header #models3 span{display:none}
- .studio3 header #models3 .shortArt{display:inline}
-}
 @media(min-width:780px) and (max-width:1379px){
  .studio3 header .studioActions :is(#audit,#tools3) .commandLabel{display:none}
  .studio3 header .studioActions :is(#audit,#tools3) svg:first-child{display:block}
@@ -1691,7 +1684,7 @@ body.studio3[data-tool=publish]{--header:55px}
  .studio3 header .studioActions :is(#previewMode,#exportMenu) svg{display:block}
 }
 @media(max-width:779px){
- .studio3 header .studioActions :is(#tools3,#audit,#previewMode,#exportMenu) .commandLabel,.studio3 header #models3 .shortArt{display:none}
+ .studio3 header .studioActions :is(#tools3,#audit,#previewMode,#exportMenu,#models3) .commandLabel{display:none}
  .studio3 header .studioActions :is(#tools3,#audit,#previewMode,#exportMenu,#models3) svg:first-child{display:block;margin:0}
  .studio3 header .studioActions button{min-width:36px;min-height:38px;padding-inline:5px}
  .studio3 header .studioActions #previewMode{margin:0}
@@ -28274,7 +28267,8 @@ const synonyms={
  'Колонтитул':'верхняя подпись шапка',
  'Развернуть заметки':'показать заметки открыть заметки',
  'Свернуть заметки':'скрыть заметки',
- 'Вставка':'вставить объект графика иллюстрации рисунок',
+ 'Вставка':'вставить объект готовые сцены',
+ 'Графика':'иллюстрации ИТ и ИБ рисунки рисунок значки графики все объекты',
  'Показ':'показать презентацию демонстрация на весь экран',
  'Сохранить проект':'сохранение скачать проект json',
  'Скачать презентацию':'экспорт в html',
@@ -31371,7 +31365,7 @@ function responsive(connection){
  $('present').querySelector('span').textContent='Показ';
  $('present').setAttribute('aria-label','Показ');
  actions.append($('previewMode'),$('present'),exportMenu);
- for(const b of [trigger,$('new'),$('open'),$('helpBtn'),$('tools3'),$('graphics3'),$('audit'),$('pptx3'),$('export'),exportMenu]){
+ for(const b of [trigger,$('new'),$('open'),$('helpBtn'),$('tools3'),$('graphics3'),$('models3'),$('audit'),$('pptx3'),$('export'),exportMenu]){
   const label=Array.from(b.childNodes).find(n=>n.nodeType===Node.TEXT_NODE);
   b.setAttribute('aria-label',label.textContent);
   label.replaceWith(make('span',label.textContent,'commandLabel'));
@@ -32096,8 +32090,8 @@ function start(){
  const graphics=button('Вставка',()=>applyFirst(()=>G.SlidesGallery.open({api:api()}),'Применить и открыть вставку'));
  graphics.id='graphics3';graphics.title='Вставить объект на текущий слайд или добавить новую сцену';
  graphics.setAttribute('aria-haspopup','dialog');
- const art=button('',()=>applyFirst(()=>G.SlidesGallery.open({api:api(),initial:'models'}),'Применить и открыть иллюстрации'));
- art.append(make('span','Иллюстрации ИТ и ИБ'),make('span','Рисунки','shortArt'));art.id='models3';art.title='Выбрать рисунок об ИТ и информационной безопасности';art.setAttribute('aria-label','Иллюстрации ИТ и ИБ');
+ const art=button('Графика',()=>applyFirst(()=>G.SlidesGallery.open({api:api(),initial:'objects'}),'Применить и открыть графику'));
+ art.id='models3';art.title='Открыть все объекты графики';art.setAttribute('aria-haspopup','dialog');
  const pptx=button('PowerPoint',async()=>{
   if(pptx.disabled)return;
   if(pending())return applyFirst(()=>pptx.click(),'Применить и скачать PowerPoint');
