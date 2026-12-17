@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src about: 'self'; connect-src https://slides-studio-mcp.popovpaul95.chatgpt.site/api/bridge; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slides Studio 4.1.0</title>
+<title>Slides Studio 4.1.1</title>
 <style id="ss-fonts">/* Copyright 2021 The Onest Project Authors (https://github.com/googlefonts/onest)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -2754,9 +2754,10 @@ body.studio3[data-keyboard]>main{height:calc(var(--visible-height) - var(--heade
 }
 .editorLanguages.above{top:auto;bottom:var(--language-y)}
 .editorLanguages button{
- display:block;width:100%;min-height:38px;text-align:start;padding:6px 12px;
+ display:flex;align-items:center;gap:8px;width:100%;min-height:38px;text-align:start;padding:6px 12px;
  background:transparent;border-color:transparent
 }
+.editorLanguages img{display:block;flex:none;width:24px;height:18px;border-radius:2px;box-shadow:0 0 0 1px var(--hair)}
 .editorLanguages button:hover,.editorLanguages button[aria-checked=true]{background:var(--light)}
 .editorLanguages button[aria-checked=true]{font-weight:700}
 
@@ -15456,6 +15457,52 @@ G.SlidesLanguages=[
  ['ko','한국어'],['pl','Polski'],['kk','Қазақша'],['be','Беларуская'],['fr','Français'],
  ['pt-BR','Português (Brasil)'],['ja','日本語'],['tr','Türkçe'],['ar','العربية'],['hi','हिन्दी']
 ];
+})(globalThis);
+
+/* Флаги из flag-icons v7.7.0 (https://github.com/lipis/flag-icons).
+
+The MIT License (MIT)
+
+Copyright (c) 2013 Panayiotis Lipiridis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+(function(G){
+'use strict';
+G.SlidesLanguageFlags={
+ 'ru':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAARElEQVR42u3VQQ0AIAwEwRYhGEABhnGEnmKjJLMKJve5rKro1IhmAQEBAQF1B2XsYyEgICAgoK+/7K5pISAgICCgn0EPNy4FQPqr8jYAAAAASUVORK5CYII=',
+ 'en':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAADFklEQVR42u2XT0jbUBzHX94qntZtjCGYIkNU6GFerFhYwVgPHkp32WAzsI2tl2Y71LA/6WWU4qVlh7YHFy9luDF7GF4sHtUKESpGxk4FFZEuFmSTQT11h7nDg+cjqS9pakCGv0NJ0pf3vu/3ye/9fj9GS8msFAWEJXNLydwSoNrfvQ8AgIP0rJaSdX954gKaEPa+oE+SiIUSsRA5iScuQC0lV8KRuqKS41YLIucfAI4Z5x9YLYjiUFclHEFq3AGft5hnpSgEANQVtRKOHKRn8QujI/0r81OJWMgJNYlYaGV+qq+0jB3hiQveYt4d8AEAoCcuoHFaSiY1YZeeuxojJvKbgbvcOFbnKD4KJjxmbWMHjk1mMluH3mIeucohfHRMOJjGJjMudAUASEhR5CT8S2pHgkyjzx4mMrQhvg/y2XPHZxFTkM/irV5hbgyjq33taG6h3NnT/SD3mmGYuqI2qrVfhUWGYbBjb3tuPr3vRysBAI7XVVIxMndgGI//+P5Jx5evey/fNao15JjemenOnm7SMc/efNrXjvCTU0FYLwAg/IpHmtBXRWrCakwFcf4Bi5hI0wtCmtY2dgYfTdx5OPHnR61RrdUV9Xhd7exhyc2ZCqqEIz/nFxGm3pnpW/w9connbz/PLZSNlGFT9qXytmn0mRo9mkrl7aZvMScnJ7aDmZ7L7BkEF8xcLVEwQNm0+NC6MeXrgxfKQxcO2aWgS0HtGmM82VoK+2apw+cODNs/h9o5VXF+0OWy/+ukpnRPxiIfJ6+R399t5DuU5uh9H6RUeqQalO1x1Wd9x6wU1VWh4lAXpfKEZxXkoyP95C51xXlLFFDZSpYxfaXlsxoHaB0T6XMrOnTDWCmq6wGb9n3QOiZvMb/LjZMFuamgIJ9FNbF1fNA6pszWIaXSo1Se5AZM8bmsY7LXlJ32fcQSrKEHRF1hMrfkWi2IpGPqinqQlpFj3AEfKwnfOq495rMtOaapprWNnUQshNdipejVuz60lpaS68qmKAlcQYTnjqlNfNAhTBRX0aMPth9NNjRRog86iskGvn8d6IDb8P2fGAAAAABJRU5ErkJggg==',
+ 'de':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAAPElEQVR42u3QAQkAMAwEse+of2XztNloIacgXCWVSZ0MCwgICAhoOqieQ0BAQEBAu0Gd6xAQEBAQ0GrQB/pxAhXFSG/ZAAAAAElFTkSuQmCC',
+ 'es':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAACQElEQVR42u3XS2gTURQG4P9Okpm0IdRJpzVWsB37GEwTSRpTbWkxS135wEdREVelG7eC64IILlyrIHbThQulD0FKwYpRG5vH6JiEVEirIaHW4hBH0sykaVwUFVddZSw6Z3nvXXyce+7hXPKwaS92UlDYYWGADJAB+u9ApPDMyNA/CAqJuDURDIl4HIZ5V7BYQUisFci87YnXy0GeepV5E60TG+V9yv3JKCPQcpIBlAHv38hQX9vc1DgjJ+mFdQ0AT9E8xfS4UQvNNq/sRRyht7h+BQBiYTrzOdjunNva8gY0ADfHMBKg2W5ND1C1iqyCCmD7SGcf2S2dWiFFsydPML2BaCx1yCdwpdG14srqKvq6QHS4MkJQzw2/yw1bKMgJOqKqjKBtZJas3z3Ol6z5W7fVVK6w95xtI0S3GtIkqSO1mJMYAEygN/Zp4KeVxGPx5xIslYnStKhTUctJeg1+60F3vQmMoKlp2tcaujOjzk6PTzXkDhzr9zJ0ZcmtvC/oBGJdGoeonGScp5UP+xU1shCe989yDjUvnl2cKVw7RzaKRWnZ7m7QL0P5dL9zqOvXypHD0eOOlZ5GiXR8VZJas6fAXTiqXx9iXRp/RgGA6u/FS3vStKDOizwjaFsvsWWoVadOvVnFYuJueRNcO2wmqACArO1U8+QTX10u36mUysjkRgEMtoCQ2oMogqfF2wCoL2PnL4v5tD+xO+uwN/EXb9giVwdd2rrJX7J4ABDywJiH9JwYja+0ATJABsgA/Rk/AA950pGxgKobAAAAAElFTkSuQmCC',
+ 'it':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAAR0lEQVR42u3OMREAIQwAwYAeBKDg3WAGN6hAEjhgJt0Xe/UVW2J+kemMlfp366m/xs8CAgICAgICAgICAgICAgICAgICenUBeHQEeG/XNu8AAAAASUVORK5CYII=',
+ 'zh-Hans':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAABDElEQVR42u2Wuw2DMBBATWQkLhKNaWmzA14ke8AgZg8WMYPQ4gaJQ4qLFEgRAoISYoiLu/IaHvfu48CkN+ZTXJhnsQcICgOF8QiIZ32Ut1ziqUBQmNVPcom2vg5lYjWcXSHI22XSakAlHsfQbAFtS3mVJ64at+74TNOrS2YZxhgqsdTHJYY1OtQXzPYQFCZamLIaunu6/kMS3TbTXBkqMZTJNDOUyTuaqbvzxv64/v0OaCiTsVSrszZVdjgQz/runqISqMSGrLHh4qpxu7WDX44rlwh5i06X5E4g58O1voc+RAkl8qzvdOrFcbUaxkV10HH1TtnOB5o9/7jSE5aACIiACIiACIiACOg/8QTkiGsDgQ05bwAAAABJRU5ErkJggg==',
+ 'ko':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAADFklEQVR42u2YT0gUcRTH36y6FOySYpTruTqumaJkh3mzFw/VIY/iacMt0KuH6DC/X+GlgxgIi9CosLegS7CydOj3m4sIuqnFHlooOrmXyEJPBU2HHw3Tb/7rLCj0mMPym/d7+5n3Zn/v+1axLAtOk6XglNlZA+LcTPb7wgNa/kYIAVAY41YSxhhnjAMohJAAtyAgsTkRLBsFUQuOBsHpcWIFP1mAIWqMcYEiwiJq8YDENjs9NtaxgURWBAohRJQvBpCTxol1knoJlNDXAKIUyy89h1vvmsWZZnGmnh+r58eaxZn9srFfNjxjijKFFg6OVyyBIjjclyeTeI3c2ZLcFHfr4Nw0TU4IJUQHAEKoZf12Onxbf/PlEQ09cq4ZS5nhQWdYTdMQEVG1g6sqIqohB6PwsGnEB9u+vnodhQYAmvdnj7Z3nGEJ0TnnqoqICAC6rks08Lco3kYpFduci2xy9kJjJ+K5nB0evGosOVc0rQAAjL3126LE6vYLz2u48jRWr5AKl3BzPXf0I27zapWNWP6dsbwXWOul/916un85O1RP5wDgwVG9dFhvu/z41NnzIX3Z81bt/JVS7x1BAwDLmaFS710AONzeaa8eWsje/KV0SIsvsjcedxdcCcsJpjYCYb7vffrS5MWJSmbgp9IBAFvp/ifdajkz7FPE3Mdbt9v4Dgn73NmzmB1dzI4qAFaEX34bM6RPDfwj7iJsGfrZSgxI0wriHHOWDPN90aOTqeu5h0XpsBXnbTwgSqmmFXRd55xL+6UkxcoopZQQGoyVcndW4co5N02OiIRQpzLHfB97Nh6Fxu3mbNi+gt9P2EsyT9YSey1S2YXxNc8L52psryVt2djYGBkZDZVZEKw4hdz0E2iksksquzhXszk8UcRzqipubm5Wq+uKkgrQxN56SAgXXddNk4sVzjljzK0WIpqipAjRu7q6Dg6+T0zcazQa09MlSWYFzWURCxfRJPG5urpmGCvV6nq8MUhCEXDHBpI08fz8fOy5TBK/SQ2KoQNMpFE6wWn6RKO0CGElaqEBlf9/WJ01oD+4fiUETdicLAAAAABJRU5ErkJggg==',
+ 'pl':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAAPUlEQVR42u3QQQ0AIAwAsQ0NyMG/CrxsCvgvoaeguayqmNSKYQEBAQEBAQEB/Q7Ku49DQEBAQEBAQEBA7xrGYQRwMHGPMQAAAABJRU5ErkJggg==',
+ 'kk':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAADTUlEQVR42u1Yz0/TUBx/HUOYIfIqB0BJbA8d0aiRxMMOkHYn4uqR6AFJRCQe1IS/gLbRxOsuXPQixpue1O6m64zRqCSEBKP2BTsiEX+yhmEQBPTwrc+ysfE6jdvBd3jp9r6v7/O+vz7fbzl06yGqpRFCNTY8QAomupiCubqAwh4gnsjYlrGNEFKwZLlSlTVk5aSMG/Weq4fGZzKe/FIPqRWnzrhRQFNdTGH/j/jkiMKT6prMA6Q7iXRXsuK3eKrliZWTYK74Vp7JdDEVnxwB7w5qMl1MaaIJe6lHVpw+PEAyttNdSU0wg+6Hg8+8Gji6a/bcnkdD7Y8/rjYl38atnFSZyrfwId1JsKOxctLeBvdNbJT+eart2SXx3skXQxAlQW0X8oeYJprsJgOx/HrjzQPXC5Z213+9ffDa2FyPwpOgDhDyqyfjRsEbmADxBCF0ocPacrU5vNzfNkHFApsMokMTTC49xrgTXHh8/5NSAt3NM33TZyvUENzDcqUf8fOBNNQQ+l5KoCG0VkGm/W0yGdsZN2pk1fL7/asKTyby+0pJTi51IIQ00bRcib2OCPlPkrGtCWaZuNDFlMITfzxffdddSvjOp8MKT4CzwTVZMBUWaEZWLb9BE0wFEwV72WFxrfFy9lix2Ajpa6pbAQ6ASksTTODvAFEG5227x8iq3o2dhMKT+7nOvunhB7no8kZ9fr3x7udDvVMXp5Y6NNEsSGm0wikz6tCJQfAGIbIwPh+bXWkpYzLLlTiO052EGFkAGrZc6XT709Yd+RvvY8Ov+6/M9s6vNvfgGSGyMPhygJrJcFQh8mV8Ppb91sLGZU5CxjZjEtLFFFwdDoNnyIHgZFZOKhAAZ2LJ2hx0HXAGUMG2RWO6K2k4Ksj4yQGe6UxpXxdTMrbBJQIAkrGtYMJIZwAdoNDYgcuAmjNutFiLAQABkRmOyl7NUMNtiRLeCcmTHc0mDfk5JNArEEL9rc87d34YdY4X58+gbB/2c5MmmuzG9p99pGlueaOegtBEU8HEyKq0ZAusIareoBouVskflrDhgjaIJXeVSlF/pa3b1AYZjgqxVhNtEG0U47XQuVK2h5xWK59jDEdlTPD/4mMDlx6DIr+6vT33/wvaNuMncX7Fg6H7Z70AAAAASUVORK5CYII=',
+ 'be':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAACdUlEQVR42sVYsW7TUBQ9TqxksStUFlvKGzJkqASzn94PMDcgtRkZGMGWeJ0pMx6Sb2CIiqquSLCw5MUeUBamRkKq0sidCqofA1YHhls/qv7AzZCcKEOuzrn3nnPtVR+mAKp8OjqbA7CmJLweT8Dx8urFcj2eBEoCiHXqMABrCoaCzvcPQyUjnRIloZKBSrjoAeCHSlb5lPgYnc2rfEY/BEqyMNQBEOusNkWss0DJUEnCLNUA8AOVtJQk1hT0NdJpbQq2HrKmIIEcQ1z0AOi+3nvSE4NYp81mGyoJ4PHB82az7YlBs7lk6KFQyVinVT6LdRrpNFAJYS6GOrQMSSNriiqfMeoFoHt8/O4iPQLQbLYevOuTU8IAWCTrvvz1p9lcxjq7PjklbgizVHMnGc18rDOqhibfGQhLU2fu7wOVBEoyLkavXiypmlU0JOsg21+PJzzWQeZ1lc+IJ9tuRTaGzvcPnbNaU9ZtNVzm6tWL5YNNaE0JgMtAOpSB2qw44xquh5JRXHQRNrgrkYMh6h6nVJVPY53FOuVq6m7+5XNPDPpicJEe9YWgONsTA2tKHut4s/fUmnL34IUHz90eXEsIgE/T5HKj5R57nz5c6nBn0GT3x/dXj3i8zBHTdncBoC8GbG7fXolZoKTDtzc3PD3kFiNdHYQjneLtJx6GalNU+TRUcj2ekJeFSq6iob+zwykZxaD7kYhLMq9eLGlNUx3WFISffX1vbq94FmOz2Vb5tC+E87K+EB9/fqvCDoNkgUpoQdemCJSsTUGYbezvRw56CkNn2l+mq8Onh1RVDlqMq2hIbd4Xv8HRQx1rytHZvI2w/9+5GPoHAUGQmoZTjMkAAAAASUVORK5CYII=',
+ 'fr':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAAAQUlEQVR42u3OMREAIAwAsRYFKMULFjFSHHDXjSE//5CM2NGparX+k7P1j/gsICAgICAgICAgICAgICAgICAgoFcXapQEOL3BlBIAAAAASUVORK5CYII=',
+ 'pt-BR':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAADOElEQVR42u2YT0zTUBjAv7odBCGFjWSwJY1hDeUATXBrD3JcFhKTTb3KxYOCYRcvXOROPEjipSRMRTxw1zUeuWiCZs0kjnnYYDE2MJm4hgUX1Djw8LCr/beyloQY32FZt/Tl937f1/d9r1j/YhTO0jgHZ2z8o0AJUkyQoiNTuW3ez3qqiaDIeKroktskbE6I2UnqBCkmgmoxXJGwg+V2RMxflEHRjqpWDOmK0Y7WVLnti8nkqUx+QL6ciPOyKra7yhWJtISfiiGVmEyeWkjFlCjymIzzMtZJVVkC0opJpmILqZj5Xa1hubqvBpuKmR3aCLT9OBENUogBhKiCvCrAQGgWPjMg1lOdHdq4Fvii/NEijcwUpgr+nkrDNCmaYxkCPWPWE6SoFHMciKUb2IV9hiQDvo6Ar6NUrpkzlSo9sdFV1TpNmHRyiPVUl5h1/WeycyZTu/Jo7Um47xIAhHpHAOBo1y9kywAwv5zVvSs5PRei8hb3BbUhJMZouQt8PPWy7fDT4FYO38rhUOt88eY91r4/dX2UoX1spO7v6APsV6l8YC7JRFXDkJXtLnQrydBeIVvR/jU1TgMAG6lndtbqH8JKWyGqkJx+YHELxfoXoyZ1QAvUfLu628XQARTB9IrrOLsfT1jc1m1Ve4b2AoBKGPdwD2CPjdSnxulwr8sosdTh664Knmpawt0AkJbwtDRssUIphxJFFcr0iuto9+vT+1E2Uq9vFa1XvUZSCxLOFQnAgDWOXSZPfa54GdqrSlvdxCqVa/PL2dK3nTtjHw9/vtZfkoTP5Aaeb/sMnzJBwk2Y/D0VfvUyolFilcoHupQBX7vw9nt4sNDX9U5XzL3cwPbB+SbVntskuE1CN4LydmL0rGkDOhnnRy7yWjFGXYDhTm2kCgPI5ClZUsDXjr7LepAqWVhyek41w01hmCsSKjGWapluVoWoAmJCEKowAQBCRJ+TcV4urmjC6CvGCMVqg4byXxk+1FSYl9gQVbg9tiSH2CRGjjVoJpX/1Bs08xY2+YcJRUdZR62LObtNfuvnMhOsFsQ4cHLVJrsjB0XM/usYWZUdMY6d7ZWHVPsHe2eAnEL5/8LK2vgNWAfSIntaGssAAAAASUVORK5CYII=',
+ 'ja':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAABqklEQVR42u2YMU/CQBTHD2LK0qmHcOwVB6KMomVEEVidqB8CJuATAJN8B7UsrpRG2bARRwUW6W6rXicWWXCQGAZDrnctYtI3Nveuv7zXe///NTCfz8EmRRBsWPhAPhBrbLFvMXuzZxYGAHARgYvCPwOyewNTUW1N/3x9/3kYioWFrITkgpBJ0W0boJhD0+HEqLRwt79iDcylxUaJ3497DmS11ZFcA2RZias6kgsetsxqq6NilXz9+LwGAHDE5KBC0+HkMXkGnLf44OmGvHcOjr1RbQEq4TMqF+7PIbs3wGqf7uBgTbdvH1wGMhWVZbqYSsftCmk6CxAmTg8SzuLl6UczzS08Mz/cA7KwCwpDtsn/VHsuKrC/iVB3yYAiMBTbZqThUNjNlgmnEgsQJE4nBULFPAsQeTpxhTIpmEtTlicrCSdH7muZ2CzTAYnNkieemt/bSVw3nNIkLut8ctcrP/T9KYxlUktEYdCoLOzzi1Ft4e796mMlNsp8Mr4OT72Q27uBqXSwpi+LFIfCMCshOS8cH67P5P8inItrEOQQ6zUo4P/98IF8II/jC2ppnmb+aPFvAAAAAElFTkSuQmCC',
+ 'tr':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAACEklEQVR42mN8zCXOMJgAE8MgA6MOGnXQqINGnINYSFLNbmnGGRbIbmfNqqLEwMLy99Xr32fOf9+8/eui5dRyECORJTWTiLBAdwtXWCCy4J97D/59/MQsJPj/79+P1U3fN22jk4NYNdWFVy1kUVKAcP++fPW5b8q3Zav/vXsPEWGWkuCKCWf48vXztDk0dxAjJ6fYkZ2sGmoQ7o/tu98lZf/79AlTJbOcDKuayo89B2ibhvjb6uCu+Xns5JuQWFwq/z568u/deyY+3n+fPtMqlzFLiPOkJcK5H0tr8av//+Urk6gIAwMDX3UJTRzE4eoIZ/88eOTXhUsETfxz9z4DAwO7rZXojnXQvGlrxW5rRR0HsZkZw9k/9h4kNmFyc8HdJPP1Bbud1c/Dx6gUZTLSSJn8PlFlla2V6MYVkCBht7X6efjYp9aegSyp2e2sfh4/RatE/ffJU0SGVFIkxsRPrT2fOvogcfTz8DF2WyuSEjgBB/06dRaRwJ3tiTT0/9dvDAwMn9p6XnsEPeGWoGYI/di9HxEX9jZsBnqESzZlRXhQoTGIAcxFrDyEyhVhNmNDqGWaat8Wr8CXv3i4Gb5////z19+Hj/8+ejwcqg4CIcTAwMDw58+vw8c4XByZBAUYGBhYVJW5YsMZ/v79c+fe/+8/4JUrT2Yyq4L8t5XrRmTzYzA20EYb+aMOGnXQqINGjIMAd17iCJ0o0rgAAAAASUVORK5CYII=',
+ 'ar':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAACDklEQVR42u2WsW7bMBCGKTdb16RGDSQzNRU1NZHwKxjg5qXeHL6ANcRbl2SQp26Mn6AThz5CQU7kTO4C3EUP0eGig4G0iew0gYDqBkEQD7zvjvefmH348pn0yUakZzYADUADUK+BeF7g81/ZWZeogjKeFy56QohNwUVvNrvKaBd9KRW44UtltKAMPUupeF5URsMqbHI6ENIclkRQ5qIXlEFg5Cil4i0K8LnoeV5wyhBXPgfU6cg4ZRDJRW9TsCng0loqKE8pFWZfSlUZzfMC6+qixyK99MhsCjwFPC9BGW4tKJN311gSmwIx+tABbGs0z4vDNE6vEHBguubmfi2V2ewEZQ8ErQ+nTFBmU4Caibaij3d72t69//TxaY/LiwkhJCOkbvYuBZdC3ewro6/OJ3Xzq5RqMZuXUsH3q/OJS2Exm9fN/vJi8v3nD5Jli9ncRf9t9dWlQLKsbvYv6iFQChQDsrcp8LxYS+Wi55RVRrsUeNv7IC7sHlCATcGl0GVAjJ5VGezyoJoUQNXm5l7eXZvNzrWCGi+n8naFjQIQsAToHZt6dNQYBG3bFLZGg5Tk7cpFDyUBoUH3gCe8jJfTUqo/dtVjy97sxoiH2Jd/WRea4W8/APUb6LR70tlRAfC+8bdgh1JaS7Vth2HHqXj0HDoqaRiMcG8ZL6evAvSqI/Htmro7zSD7AWgA+h+BfgMmbyulkg6UzgAAAABJRU5ErkJggg==',
+ 'hi':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAkCAIAAABAJy5dAAABbElEQVR42u3VsWrCQBgH8JwJVFzEOtRSkAwZRKRYo5NLQvIaZnBRBHXsK9gXEKuTKMbBN2ghWZwUbClJhCw5obSDIlnEoeE6pPQBLkPSct9w3HIfP47vfwfQI09FqWJUxIqACIiACIiAog4CCKFIgZiA57fbQ7+/cRzX8xDHpRqNYj6fDu2GxuO36dRsNoun01e1erNafYxGr4pSUJQCvgjhlmHsJUmF0NU0iBDyVwhdWVYta4/dFh/U7T7P5+ZPF6onCDOftVhs2+0n7Lb4KbPtY6Vyres7UVQ7Hb5UugLgQRCy57PnOG4IsadpsFy+C0JW13cME2OYmL8vlzOeh0JIGcsmEwlG13cI3Yui6m8oiprNTI5LhTDUlrWX5TmE7u9EaxqE0JUk1TDwhzpo7CcTo16/5fnMev0Zj9ODwaZWCxT7oC+1aR6GwxfbPtI0YNlkq3WXy6X/1dcBLnsX5LcnIAIiIAIioL8M+gYk5AMDFs/9zQAAAABJRU5ErkJggg==',
+};
 })(globalThis);
 
 /* Удалённые ID живут в данных автора. Отмена возвращает и прежний набор ID. */
@@ -38160,7 +38207,12 @@ function chooser(){
  trigger.setAttribute('aria-controls',menu.id);
  const options=languages.map(([lang,name],index)=>{
   const item=button(name,null);
-  item.lang=lang;item.dir='auto';item.role='menuitemradio';item.tabIndex=-1;
+  const flag=document.createElement('img');
+  flag.src=G.SlidesLanguageFlags[lang];flag.alt='';
+  const label=document.createElement('bdi');
+  label.textContent=name;
+  item.replaceChildren(flag,label);
+  item.lang=lang;item.role='menuitemradio';item.tabIndex=-1;
   item.onclick=e=>{
    menu.hidePopover();
    applyLanguage(index);
